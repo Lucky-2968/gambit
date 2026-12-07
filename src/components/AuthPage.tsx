@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import type { User } from '@supabase/supabase-js';
 import { createFreshAccount, normalizeUsername } from '../data/initialData';
 import { ThemeMode, UserAccount } from '../types';
 import { SketchIcon } from './SketchIcon';
@@ -20,6 +21,7 @@ interface AuthPageProps {
   onNavigate: (path: string) => void;
   onRegisterAccount: (draft: RegisteredUserDraft) => void;
   onAuthenticate: (account: UserAccount) => void;
+  onSupabaseAuthenticated: (authUser: User) => Promise<void>;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -58,11 +60,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   onNavigate,
   onRegisterAccount,
   onAuthenticate,
+  onSupabaseAuthenticated,
 }) => {
   // Active tab on /login can toggle between Sign In and Guest; /register opens Register tab.
   const [guestMode, setGuestMode] = useState(false);
   const [forgotPasswordMode, setForgotPasswordMode] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(false);
+  const [authSubmitting, setAuthSubmitting] = useState(false);
 
   // Sign In fields
   const [loginEmail, setLoginEmail] = useState(lastRegisteredDraft?.email ?? '');
@@ -92,56 +96,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     email?: string;
     password?: string;
     confirmPassword?: string;
+    general?: string;
   }>({});
-
-  // OAuth return flow: check for existing session on mount + subscribe to auth changes
-  useEffect(() => {
-    let mounted = true;
-
-    const checkSession = async () => {
-      if (!supabase) return;
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user && mounted) {
-        handleOAuthUser(session.user);
-      }
-    };
-
-    const { data: { subscription } } = supabase?.auth.onAuthStateChange((_event, session) => {
-      if (session?.user && mounted) {
-        handleOAuthUser(session.user);
-      }
-    }) ?? { data: { subscription: undefined } };
-
-    checkSession();
-
-    return () => {
-      mounted = false;
-      subscription?.unsubscribe();
-    };
-  }, [supabase, onAuthenticate]);
-
-  const handleOAuthUser = (user: any) => {
-    // Skip if in mock mode
-    if (typeof window !== 'undefined' && (window as any).__MOCK_MODE__) return;
-
-    const email = user.email;
-    const displayName =
-      user.user_metadata?.full_name ||
-      user.user_metadata?.name ||
-      email?.split('@')[0] ||
-      'Arena Member';
-
-    const username = normalizeUsername(displayName, 'member');
-
-    onAuthenticate(
-      createFreshAccount({
-        displayName,
-        username,
-        email: email || '',
-        mode: 'google',
-      })
-    );
-  };
 
   const activeTab: 'guest' | 'login' | 'register' =
     routeMode === 'register' ? 'register' : guestMode ? 'guest' : 'login';
@@ -170,7 +126,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     }
   };
 
-  const handleSignInSubmit = (e: React.FormEvent) => {
+  const handleSignInSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const email = loginEmail.trim();
     if (!EMAIL_RE.test(email)) {
@@ -182,6 +138,24 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       return;
     }
     setLoginError(null);
+
+    if (supabase) {
+      setAuthSubmitting(true);
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password: loginPassword,
+        });
+        if (error || !data.user) {
+          setLoginError(error?.message || 'Invalid email or password.');
+          return;
+        }
+        await onSupabaseAuthenticated(data.user);
+      } finally {
+        setAuthSubmitting(false);
+      }
+      return;
+    }
 
     const matchedDraft =
       lastRegisteredDraft && lastRegisteredDraft.email.toLowerCase() === email.toLowerCase()
@@ -205,7 +179,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     );
   };
 
-  const handleForgotSubmit = (e: React.FormEvent) => {
+  const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const email = resetEmail.trim();
     if (!EMAIL_RE.test(email)) {
@@ -213,6 +187,21 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       return;
     }
     setResetError(null);
+
+    if (supabase) {
+      setAuthSubmitting(true);
+      try {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/login`,
+        });
+        if (error) {
+          setResetError(error.message);
+          return;
+        }
+      } finally {
+        setAuthSubmitting(false);
+      }
+    }
     setResetSent(true);
   };
 
@@ -282,7 +271,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     return { label: 'Strong', score: 3 };
   })();
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const nextErrors: typeof regErrors = {};
     const cleanDisplay = regDisplayName.trim();
@@ -316,11 +305,43 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     setRegErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    onRegisterAccount({
-      displayName: cleanDisplay,
-      username: resolvedUsername,
-      email: cleanEmail,
-    });
+    if (supabase) {
+      setAuthSubmitting(true);
+      try {
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password: regPassword,
+          options: {
+            data: {
+              display_name: cleanDisplay,
+              username: resolvedUsername,
+            },
+          },
+        });
+        if (error) {
+          setRegErrors({ general: error.message });
+          return;
+        }
+        onRegisterAccount({
+          displayName: cleanDisplay,
+          username: resolvedUsername,
+          email: cleanEmail,
+        });
+        if (data.session && data.user) {
+          await onSupabaseAuthenticated(data.user);
+          return;
+        }
+      } finally {
+        setAuthSubmitting(false);
+      }
+    } else {
+      onRegisterAccount({
+        displayName: cleanDisplay,
+        username: resolvedUsername,
+        email: cleanEmail,
+      });
+    }
+
     setLoginEmail(cleanEmail);
     setLoginPassword('');
     setBannerDismissed(false);
@@ -606,10 +627,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
                   <button
                     type="submit"
+                    disabled={authSubmitting}
                     data-edge-glow="true"
-                    className="w-full h-11 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-95 transition-opacity cursor-pointer"
+                    className="w-full h-11 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-60"
                   >
-                    Sign In
+                    {authSubmitting ? 'Signing In...' : 'Sign In'}
                   </button>
 
                   <div className="flex items-center gap-3 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -681,6 +703,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           {/* REGISTER (/register) */}
           {activeTab === 'register' && (
             <form onSubmit={handleRegisterSubmit} className="flex flex-col gap-3.5" noValidate>
+              {regErrors.general && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-terracotta/40 bg-terracotta/10 px-3.5 py-2.5 text-body-sm text-terracotta dark:text-dark-secondary"
+                >
+                  {regErrors.general}
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
@@ -839,10 +869,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
               <button
                 type="submit"
+                disabled={authSubmitting}
                 data-edge-glow="true"
-                className="w-full h-11 mt-1 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-95 transition-opacity cursor-pointer"
+                className="w-full h-11 mt-1 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-60"
               >
-                Create Account
+                {authSubmitting ? 'Creating Account...' : 'Create Account'}
               </button>
 
               <p className="text-center font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant pt-1">

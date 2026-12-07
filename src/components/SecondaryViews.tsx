@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import {
+  ArenaRoom,
   AuditEntry,
   BlueprintItem,
   ReviewSubmission,
   RoomSeat,
+  UserAccount,
 } from '../types';
 import StatusMark, { StatusMarkState } from './reactbits/StatusMark';
 import { SketchIcon } from './SketchIcon';
@@ -139,32 +141,563 @@ export const BlueprintsView: React.FC<BlueprintsViewProps> = ({
 
 interface RoomsViewProps {
   currentUsername: string;
+  userMode: UserAccount['mode'];
+  userElo: number;
   seats: RoomSeat[];
+  myRooms: ArenaRoom[];
+  publicRooms: ArenaRoom[];
+  activeRoomId: string | null;
+  onSelectRoom: (roomId: string) => void;
+  onCreateRoom: (payload: {
+    name: string;
+    description: string;
+    category: string;
+    difficulty: 'Standard' | 'Hard' | 'Extreme' | 'Mythic';
+    durationMinutes: number;
+    defaultStake: number;
+    eloFloor: number;
+    maxSeats: number;
+    isPublic: boolean;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  onSearchPublicRooms: (query: string) => Promise<void>;
+  onJoinPublicRoom: (room: ArenaRoom) => Promise<void>;
+  onJoinRoomByCode: (code: string) => Promise<{ ok: boolean; error?: string }>;
+  onLeaveRoom: (roomId: string) => Promise<void>;
   onChallengeCompetitor: (seat: RoomSeat) => void;
 }
 
 export const RoomsView: React.FC<RoomsViewProps> = ({
   currentUsername,
+  userMode,
+  userElo,
   seats,
+  myRooms,
+  publicRooms,
+  activeRoomId,
+  onSelectRoom,
+  onCreateRoom,
+  onSearchPublicRooms,
+  onJoinPublicRoom,
+  onJoinRoomByCode,
+  onLeaveRoom,
   onChallengeCompetitor,
 }) => {
+  const [createOpen, setCreateOpen] = useState(false);
+  const [roomName, setRoomName] = useState('');
+  const [roomDesc, setRoomDesc] = useState('');
+  const [roomCategory, setRoomCategory] = useState('DEEP WORK');
+  const [roomDifficulty, setRoomDifficulty] = useState<'Standard' | 'Hard' | 'Extreme' | 'Mythic'>('Hard');
+  const [roomDuration, setRoomDuration] = useState(45);
+  const [roomStake, setRoomStake] = useState(100);
+  const [roomEloFloor, setRoomEloFloor] = useState(1000);
+  const [roomMaxSeats, setRoomMaxSeats] = useState(10);
+  const [roomIsPublic, setRoomIsPublic] = useState(true);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+
+  const [publicSearch, setPublicSearch] = useState('');
+  const [searchingPublic, setSearchingPublic] = useState(false);
+  const [joiningRoomId, setJoiningRoomId] = useState<string | null>(null);
+
+  const [inviteCode, setInviteCode] = useState('');
+  const [joiningCode, setJoiningCode] = useState(false);
+  const [codeError, setCodeError] = useState<string | null>(null);
+
+  const activeRoom = myRooms.find((r) => r.id === activeRoomId) ?? null;
+
+  const handleCreateSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (roomName.trim().length < 3) {
+      setCreateError('Room name must be at least 3 characters.');
+      return;
+    }
+    setCreateError(null);
+    setCreating(true);
+    const res = await onCreateRoom({
+      name: roomName.trim(),
+      description: roomDesc.trim(),
+      category: roomCategory.trim() || 'DEEP WORK',
+      difficulty: roomDifficulty,
+      durationMinutes: roomDuration,
+      defaultStake: roomStake,
+      eloFloor: roomEloFloor,
+      maxSeats: roomMaxSeats,
+      isPublic: roomIsPublic,
+    });
+    setCreating(false);
+    if (!res.ok) {
+      setCreateError(res.error || 'Failed to create room.');
+      return;
+    }
+    setRoomName('');
+    setRoomDesc('');
+    setCreateOpen(false);
+  };
+
+  const handlePublicSearchSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSearchingPublic(true);
+    await onSearchPublicRooms(publicSearch);
+    setSearchingPublic(false);
+  };
+
+  const handleJoinPublic = async (room: ArenaRoom) => {
+    setJoiningRoomId(room.id);
+    await onJoinPublicRoom(room);
+    setJoiningRoomId(null);
+  };
+
+  const handleCodeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inviteCode.trim()) return;
+    setCodeError(null);
+    setJoiningCode(true);
+    const res = await onJoinRoomByCode(inviteCode);
+    setJoiningCode(false);
+    if (!res.ok) {
+      setCodeError(res.error || 'Could not join room with that code.');
+      return;
+    }
+    setInviteCode('');
+  };
+
   return (
     <div className="flex flex-col gap-gutter-lg">
       <section className="flex flex-wrap items-end justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
           <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Track 2 Private Elo Rooms • Seat-Capped Cohorts
+            Public Cohorts &amp; Track 2 Private Elo Rooms
           </span>
           <h1 className="font-display text-display-lg-mobile md:text-display-lg text-light-on-surface dark:text-dark-on-surface text-balance">
             Active Arena Rooms
           </h1>
         </div>
-        <span className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
-          {seats.length}/10 Seats Occupied
-        </span>
+
+        <div className="flex flex-wrap items-center gap-gutter-sm">
+          <span className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+            {activeRoom ? `${seats.length}/${activeRoom.maxSeats} Seats` : `${myRooms.length} Joined`}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setCreateError(null);
+              setCreateOpen((v) => !v);
+            }}
+            className="px-gutter-lg py-gutter-sm rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary inline-flex items-center gap-1.5 font-label text-label-md whitespace-nowrap hover:opacity-95 transition-opacity cursor-pointer"
+          >
+            <SketchIcon name={createOpen ? 'close' : 'add'} className="text-[18px]" />
+            <span>{createOpen ? 'Close Form' : 'Create Room'}</span>
+          </button>
+        </div>
       </section>
 
+      {/* Create Room Panel */}
+      {createOpen && (
+        <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-burnished-amber/45 p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-md">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-sm">
+            <div>
+              <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                Create Arena Room
+              </h2>
+              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Host a public cohort open to search or an invite-only private Elo room.
+              </p>
+            </div>
+            <div className="inline-flex p-1 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              <button
+                type="button"
+                onClick={() => setRoomIsPublic(true)}
+                className={`px-3.5 py-1 rounded-full font-label text-label-sm inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  roomIsPublic
+                    ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
+                    : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                }`}
+              >
+                <SketchIcon name="public" className="text-[14px]" />
+                <span>Public Room</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setRoomIsPublic(false)}
+                className={`px-3.5 py-1 rounded-full font-label text-label-sm inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  !roomIsPublic
+                    ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
+                    : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                }`}
+              >
+                <SketchIcon name="lock" className="text-[14px]" />
+                <span>Private Room</span>
+              </button>
+            </div>
+          </div>
+
+          <form onSubmit={handleCreateSubmit} className="flex flex-col gap-gutter-md">
+            {createError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-terracotta/40 bg-terracotta/10 px-3.5 py-2 text-body-sm text-terracotta dark:text-dark-secondary"
+              >
+                {createError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                  Room Name
+                </span>
+                <input
+                  type="text"
+                  required
+                  value={roomName}
+                  onChange={(e) => setRoomName(e.target.value)}
+                  placeholder="Midnight Systems Guild"
+                  className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                  Category
+                </span>
+                <input
+                  type="text"
+                  value={roomCategory}
+                  onChange={(e) => setRoomCategory(e.target.value)}
+                  placeholder="TECH & ENGINEERING"
+                  className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+                />
+              </label>
+            </div>
+
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                Cohort Rules / Description
+              </span>
+              <input
+                type="text"
+                value={roomDesc}
+                onChange={(e) => setRoomDesc(e.target.value)}
+                placeholder="45m deep focus blocks with live EXIF checkpoints."
+                className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+              />
+            </label>
+
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-gutter-sm">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                  Difficulty
+                </span>
+                <select
+                  value={roomDifficulty}
+                  onChange={(e) =>
+                    setRoomDifficulty(e.target.value as 'Standard' | 'Hard' | 'Extreme' | 'Mythic')
+                  }
+                  className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-2.5 text-body-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+                >
+                  <option value="Standard">Standard</option>
+                  <option value="Hard">Hard</option>
+                  <option value="Extreme">Extreme</option>
+                  <option value="Mythic">Mythic</option>
+                </select>
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                  Duration (m)
+                </span>
+                <input
+                  type="number"
+                  min={5}
+                  max={240}
+                  value={roomDuration}
+                  onChange={(e) => setRoomDuration(Number(e.target.value) || 45)}
+                  className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                  Stake (₹)
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  step={50}
+                  value={roomStake}
+                  onChange={(e) => setRoomStake(Math.max(0, Number(e.target.value) || 0))}
+                  className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                  ELO Floor
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  step={50}
+                  value={roomEloFloor}
+                  onChange={(e) => setRoomEloFloor(Math.max(0, Number(e.target.value) || 0))}
+                  className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                  Max Seats
+                </span>
+                <input
+                  type="number"
+                  min={2}
+                  max={50}
+                  value={roomMaxSeats}
+                  onChange={(e) => setRoomMaxSeats(Math.min(50, Math.max(2, Number(e.target.value) || 10)))}
+                  className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+                />
+              </label>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                {roomIsPublic
+                  ? 'Visible in Public Rooms search for everyone'
+                  : 'Hidden from search — share generated GMB-XXXX code to invite'}
+              </span>
+              <button
+                type="submit"
+                disabled={creating || userMode === 'guest'}
+                className="px-gutter-lg py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md inline-flex items-center gap-1.5 hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-60"
+              >
+                <SketchIcon name="group_add" className="text-[17px]" />
+                <span>{creating ? 'Creating...' : 'Create & Enter Room'}</span>
+              </button>
+            </div>
+          </form>
+        </article>
+      )}
+
+      {/* Search Current Public Rooms + Join Private Code */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-start">
+        <article className="lg:col-span-8 rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md md:p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-md">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                Public Rooms Directory
+              </h2>
+              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Search live public cohorts by room name, category, or room code.
+              </p>
+            </div>
+            <span className="font-mono text-mono-sm text-burnished-amber dark:text-dark-primary tabular-nums">
+              {publicRooms.length} Public
+            </span>
+          </div>
+
+          <form onSubmit={handlePublicSearchSubmit} className="flex flex-col sm:flex-row gap-gutter-sm">
+            <div className="relative flex-1 min-w-0">
+              <SketchIcon
+                name="search"
+                className="text-[18px] text-light-on-surface-variant dark:text-dark-on-surface-variant absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              />
+              <input
+                type="text"
+                value={publicSearch}
+                onChange={(e) => setPublicSearch(e.target.value)}
+                placeholder="Search public rooms by name or GMB-XXXX code..."
+                className="w-full h-10 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant pl-10 pr-4 text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/60 dark:placeholder:text-dark-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={searchingPublic}
+              className="h-10 px-gutter-lg rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-md inline-flex items-center justify-center gap-1.5 hover:border-burnished-amber/70 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <SketchIcon name="search" className="text-[16px]" />
+              <span>{searchingPublic ? 'Searching...' : 'Search'}</span>
+            </button>
+          </form>
+
+          {publicRooms.length === 0 ? (
+            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant py-3">
+              No public rooms match your search yet. Create the first public room above to open a live cohort.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+              {publicRooms.map((room) => {
+                const full = room.memberCount >= room.maxSeats;
+                const lockedByElo = userElo < room.eloFloor;
+                return (
+                  <div
+                    key={room.id}
+                    className="rounded-lg bg-light-surface-container-low/80 dark:bg-dark-surface-container/80 border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm"
+                  >
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-burnished-amber/12 text-burnished-amber dark:text-dark-primary">
+                          {room.code}
+                        </span>
+                        <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                          {room.memberCount}/{room.maxSeats} seats
+                        </span>
+                      </div>
+                      <h3 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate mt-1">
+                        {room.name}
+                      </h3>
+                      <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        {room.category} • {room.difficulty} • {room.durationMinutes}m • ₹{room.defaultStake}
+                      </p>
+                      {room.description && (
+                        <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-2">
+                          {room.description}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        Floor: {room.eloFloor} ELO
+                      </span>
+
+                      {room.isMember ? (
+                        <button
+                          type="button"
+                          onClick={() => onSelectRoom(room.id)}
+                          className={`px-3 py-1 rounded-full font-label text-label-sm cursor-pointer ${
+                            activeRoomId === room.id
+                              ? 'bg-success/15 text-success border border-success/30'
+                              : 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
+                          }`}
+                        >
+                          {activeRoomId === room.id ? 'Viewing Seats' : 'Joined · Open'}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={full || lockedByElo || joiningRoomId === room.id || userMode === 'guest'}
+                          onClick={() => handleJoinPublic(room)}
+                          className="px-3.5 py-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm inline-flex items-center gap-1 hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50"
+                        >
+                          <SketchIcon name="login" className="text-[14px]" />
+                          <span>
+                            {joiningRoomId === room.id
+                              ? 'Joining...'
+                              : full
+                                ? 'Full'
+                                : lockedByElo
+                                  ? `Need ${room.eloFloor}`
+                                  : 'Join Room'}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </article>
+
+        {/* Private Room Invite Code Card */}
+        <article className="lg:col-span-4 rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md md:p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-md">
+          <div>
+            <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+              Private Invite Code
+            </h2>
+            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Enter a private room&apos;s access code to claim a cohort seat.
+            </p>
+          </div>
+
+          <form onSubmit={handleCodeSubmit} className="flex flex-col gap-gutter-sm">
+            {codeError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-terracotta/40 bg-terracotta/10 px-3 py-2 text-body-sm text-terracotta dark:text-dark-secondary"
+              >
+                {codeError}
+              </div>
+            )}
+            <input
+              type="text"
+              value={inviteCode}
+              onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+              placeholder="GMB-4821"
+              className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 font-mono text-mono-md uppercase tracking-wider text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+            />
+            <button
+              type="submit"
+              disabled={joiningCode || userMode === 'guest'}
+              className="h-10 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md inline-flex items-center justify-center gap-1.5 hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-60"
+            >
+              <SketchIcon name="lock" className="text-[16px]" />
+              <span>{joiningCode ? 'Joining...' : 'Join with Code'}</span>
+            </button>
+          </form>
+
+          {myRooms.length > 0 && (
+            <div className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+              <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Your Rooms ({myRooms.length})
+              </span>
+              <div className="flex flex-col gap-1.5">
+                {myRooms.map((r) => (
+                  <div
+                    key={r.id}
+                    className={`rounded-lg border px-3 py-2 flex items-center justify-between gap-2 ${
+                      r.id === activeRoomId
+                        ? 'border-burnished-amber bg-burnished-amber/10'
+                        : 'border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low/70 dark:bg-dark-surface-container/70'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSelectRoom(r.id)}
+                      className="min-w-0 text-left flex-1 cursor-pointer"
+                    >
+                      <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                        {r.name}
+                      </p>
+                      <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        {r.code} • {r.isPublic ? 'Public' : 'Private'} • {r.memberCount}/{r.maxSeats}
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onLeaveRoom(r.id)}
+                      aria-label={`Leave ${r.name}`}
+                      title="Leave room"
+                      className="text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-terracotta text-label-sm font-label shrink-0 cursor-pointer"
+                    >
+                      Leave
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </article>
+      </div>
+
+      {/* Active Room Cohort Seats Table */}
       <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-sm dark:shadow-none overflow-hidden">
+        {activeRoom && (
+          <div className="px-gutter-lg py-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-2 bg-light-surface-container-low/60 dark:bg-dark-surface-container/60">
+            <div>
+              <span className="font-mono text-[11px] uppercase tracking-wider text-burnished-amber dark:text-dark-primary">
+                {activeRoom.isPublic ? 'Public Cohort' : 'Private Room'} • Code {activeRoom.code}
+              </span>
+              <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                {activeRoom.name} — Live Cohort Seats
+              </h2>
+            </div>
+            <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+              {seats.length}/{activeRoom.maxSeats} Occupied
+            </span>
+          </div>
+        )}
+
         {seats.length === 0 ? (
           <div className="p-gutter-xl text-center flex flex-col items-center gap-2">
             <SketchIcon
@@ -172,10 +705,10 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
               className="text-headline-lg text-light-on-surface-variant dark:text-dark-on-surface-variant"
             />
             <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-              No active room cohorts right now
+              No active room cohorts selected
             </p>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-md">
-              Room seats populate when you accept an invite pass or launch a sprint in a private Elo room.
+              Create a room, join a public cohort above, or enter a private room invite code to occupy a seat.
             </p>
           </div>
         ) : (
@@ -208,11 +741,11 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
                   const isSelf = seat.handle === `@${currentUsername}`;
                   return (
                     <tr
-                      key={seat.seatNumber}
+                      key={`${seat.seatNumber}-${seat.handle}`}
                       className="hover:bg-light-surface-container-low/70 dark:hover:bg-dark-surface-container/60 transition-colors"
                     >
                       <td className="py-gutter-md px-gutter-md font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap">
-                        #{seat.seatNumber}/10
+                        #{seat.seatNumber}/{activeRoom?.maxSeats ?? 10}
                       </td>
                       <td className="py-gutter-md px-gutter-md">
                         <div className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">

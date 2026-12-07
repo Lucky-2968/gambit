@@ -13,6 +13,7 @@ interface NewChallengeModalProps {
     durationMinutes: number;
     stakeAmount: number;
     difficulty: 'Hard' | 'Extreme' | 'Mythic';
+    saveAsBlueprint?: boolean;
   }) => void;
 }
 
@@ -27,6 +28,7 @@ export const NewChallengeModal: React.FC<NewChallengeModalProps> = ({
   const [durationMinutes, setDurationMinutes] = useState(40);
   const [stakeAmount, setStakeAmount] = useState(500);
   const [difficulty, setDifficulty] = useState<'Hard' | 'Extreme' | 'Mythic'>('Extreme');
+  const [saveAsBlueprint, setSaveAsBlueprint] = useState(true);
 
   if (!open) return null;
 
@@ -43,6 +45,7 @@ export const NewChallengeModal: React.FC<NewChallengeModalProps> = ({
       durationMinutes,
       stakeAmount,
       difficulty,
+      saveAsBlueprint,
     });
     onClose();
   };
@@ -185,6 +188,18 @@ export const NewChallengeModal: React.FC<NewChallengeModalProps> = ({
               />
             </div>
           </div>
+
+          <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={saveAsBlueprint}
+              onChange={(e) => setSaveAsBlueprint(e.target.checked)}
+              className="w-4 h-4 accent-burnished-amber rounded"
+            />
+            <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Save as reusable Blueprint in your library
+            </span>
+          </label>
 
           <div className="flex items-center justify-end gap-gutter-sm pt-gutter-sm">
             <button

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
 import { ArenaView } from './components/ArenaView';
 import { AuthPage, RegisteredUserDraft } from './components/AuthPage';
 import { BottomDock } from './components/BottomDock';
@@ -27,13 +28,16 @@ import {
   SAMPLE_ROOM_INVITES,
 } from './data/initialData';
 import {
+  ArenaRoom,
   AppRoute,
   AuditEntry,
   BlueprintItem,
   Challenge,
   FeedItem,
+  FriendshipRecord,
   GlassStyle,
   NavTab,
+  PublicProfileSummary,
   ReviewSubmission,
   RoomInvite,
   RoomSeat,
@@ -41,6 +45,25 @@ import {
   UserAccount,
 } from './types';
 import { supabase } from './lib/supabase';
+import {
+  createRoomInDb,
+  ensureAndLoadUserBundle,
+  fetchFriendshipsBundle,
+  fetchMyRooms,
+  fetchPublicRooms,
+  fetchRoomSeats,
+  insertBlueprintInDb,
+  insertRunInDb,
+  joinPrivateRoomByCodeInDb,
+  joinPublicRoomInDb,
+  leaveRoomInDb,
+  removeFriendshipInDb,
+  respondFriendRequestInDb,
+  searchUserProfiles,
+  sendFriendRequestInDb,
+  updateRunInDb,
+  updateUserProfileInDb,
+} from './lib/gambitSupabase';
 
 function formatUtcNow(): string {
   const now = new Date();
@@ -106,43 +129,6 @@ export default function App() {
   // Auth state flag to prevent rendering before Supabase validation
   const [authInitialized, setAuthInitialized] = useState(false);
 
-  // On mount: validate Supabase user with getUser() (not just cached getSession())
-  useEffect(() => {
-    let mounted = true;
-
-    const validateUser = async () => {
-      if (!supabase) {
-        setAuthInitialized(true);
-        return;
-      }
-
-      const { data: { user: supabaseUser }, error } = await supabase.auth.getUser();
-
-      if (!mounted) return;
-
-      if (error || !supabaseUser) {
-        // No valid user (deleted, expired, or never signed in) - clear any stale state
-        await supabase.auth.signOut();
-        // Clear any persisted keys
-        if (typeof window !== 'undefined') {
-          localStorage.removeItem('supabase.auth.token');
-          sessionStorage.removeItem('supabase.auth.token');
-        }
-        setUser(null);
-      }
-      // If there IS a valid user, they'll be handled by the onAuthStateChange in AuthPage
-      // or by the session already being valid - we just don't auto-create anything
-
-      setAuthInitialized(true);
-    };
-
-    validateUser();
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
   const [challenge, setChallenge] = useState<Challenge>(() =>
     createFreshChallenge({
       id: 'init',
@@ -160,6 +146,16 @@ export default function App() {
       tierLabel: deriveTierLabel(1000, 1),
     })
   );
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const activeRunIdRef = useRef<string | null>(null);
+  activeRunIdRef.current = activeRunId;
+
+  const [customBlueprints, setCustomBlueprints] = useState<BlueprintItem[]>([]);
+  const [friendships, setFriendships] = useState<FriendshipRecord[]>([]);
+  const [myRooms, setMyRooms] = useState<ArenaRoom[]>([]);
+  const [publicRooms, setPublicRooms] = useState<ArenaRoom[]>([]);
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
+
   const [feed, setFeed] = useState<FeedItem[]>(INITIAL_FEED);
   const feedRef = useRef<FeedItem[]>(feed);
   feedRef.current = feed;
@@ -179,6 +175,14 @@ export default function App() {
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  const hydratedUserIdRef = useRef<string | null>(null);
+  const hydratingUserIdRef = useRef<string | null>(null);
+
+  const allBlueprints = useMemo(
+    () => [...customBlueprints, ...INITIAL_BLUEPRINTS],
+    [customBlueprints]
+  );
 
   const navigateTo = useCallback((path: string) => {
     if (typeof window !== 'undefined') {
@@ -250,18 +254,162 @@ export default function App() {
     }, 3200);
   }, []);
 
-  const appendAudit = useCallback((entry: Omit<AuditEntry, 'id' | 'timestampUtc' | 'txHash'>) => {
-    const hash = `0x4102...${Math.random().toString(16).slice(2, 6).toUpperCase()}`;
-    setAuditEntries((prev) => [
-      {
-        ...entry,
-        id: `aud-${Date.now()}`,
-        timestampUtc: formatUtcNow(),
-        txHash: hash,
-      },
-      ...prev,
-    ]);
-  }, []);
+  const hydrateSupabaseUser = useCallback(
+    async (authUser: User, options?: { forceNavigate?: boolean }) => {
+      if (
+        hydratedUserIdRef.current === authUser.id ||
+        hydratingUserIdRef.current === authUser.id
+      ) {
+        if (options?.forceNavigate) {
+          navigateTo('/dashboard/?view=dashboard');
+        }
+        return;
+      }
+
+      hydratingUserIdRef.current = authUser.id;
+      try {
+        const bundle = await ensureAndLoadUserBundle(authUser);
+        if (!bundle) return;
+
+        hydratedUserIdRef.current = authUser.id;
+        setUser(bundle.account);
+        setElo(bundle.account.elo);
+        setHonor(bundle.account.honor);
+        setAccuracy(bundle.account.accuracy);
+        setWalletBalance(bundle.account.walletBalance);
+        setChallenge(bundle.activeChallenge ?? createFreshChallenge(bundle.account));
+        setActiveRunId(bundle.activeRunId);
+        setAuditEntries(bundle.auditEntries);
+        setCustomBlueprints(bundle.customBlueprints);
+        setFriendships(bundle.friendships);
+        setMyRooms(bundle.myRooms);
+        setPublicRooms(bundle.publicRooms);
+        setActiveRoomId(bundle.activeRoomId);
+        setRoomSeats(bundle.activeRoomSeats);
+        setFeed([]);
+        setReviews([]);
+        setRoomInvites([]);
+
+        const currentPath =
+          typeof window !== 'undefined'
+            ? window.location.pathname.replace(/\/+$/, '') || '/'
+            : '/';
+
+        if (
+          options?.forceNavigate ||
+          currentPath === '/login' ||
+          currentPath === '/register'
+        ) {
+          navigateTo('/dashboard/?view=dashboard');
+          showNotice(`Welcome back, ${bundle.account.displayName}. Synced from Supabase.`);
+        }
+      } finally {
+        hydratingUserIdRef.current = null;
+      }
+    },
+    [navigateTo, showNotice]
+  );
+
+  // On mount: validate Supabase user with getUser() and subscribe to auth changes
+  useEffect(() => {
+    let mounted = true;
+
+    const validateUser = async () => {
+      if (!supabase) {
+        setAuthInitialized(true);
+        return;
+      }
+
+      const {
+        data: { user: supabaseUser },
+        error,
+      } = await supabase.auth.getUser();
+
+      if (!mounted) return;
+
+      if (error || !supabaseUser) {
+        await supabase.auth.signOut();
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('supabase.auth.token');
+          sessionStorage.removeItem('supabase.auth.token');
+        }
+        hydratedUserIdRef.current = null;
+        setUser(null);
+      } else {
+        await hydrateSupabaseUser(supabaseUser);
+      }
+
+      if (mounted) {
+        setAuthInitialized(true);
+      }
+    };
+
+    validateUser();
+
+    const authListener = supabase?.auth.onAuthStateChange((event, session) => {
+      if (!mounted) return;
+      if (event === 'SIGNED_OUT') {
+        hydratedUserIdRef.current = null;
+        setUser(null);
+        return;
+      }
+      if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session?.user) {
+        void hydrateSupabaseUser(session.user);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      authListener?.data.subscription.unsubscribe();
+    };
+  }, [hydrateSupabaseUser]);
+
+  const appendAudit = useCallback(
+    (
+      entry: Omit<AuditEntry, 'id' | 'timestampUtc' | 'txHash'>,
+      runSnapshot?: Partial<Challenge> & { status?: 'active' | 'completed' | 'forfeited' | 'audit' }
+    ) => {
+      const hash = `0x4102...${Math.random().toString(16).slice(2, 6).toUpperCase()}`;
+      const ts = formatUtcNow();
+      const localId = `aud-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+
+      setAuditEntries((prev) => [
+        {
+          ...entry,
+          id: localId,
+          timestampUtc: ts,
+          txHash: hash,
+        },
+        ...prev,
+      ]);
+
+      if (user && user.mode !== 'guest') {
+        void insertRunInDb(user.id, {
+          title: runSnapshot?.title ?? challenge.title,
+          category: runSnapshot?.category ?? challenge.category,
+          difficulty: runSnapshot?.difficulty ?? challenge.difficulty,
+          targetSeconds: runSnapshot?.targetSeconds ?? challenge.targetSeconds,
+          elapsedSeconds: runSnapshot?.elapsedSeconds ?? challenge.elapsedSeconds,
+          stakeAmount: runSnapshot?.stakeAmount ?? challenge.stakeAmount,
+          stakeLocked: runSnapshot?.stakeLocked ?? challenge.stakeLocked,
+          checkpointsCount: runSnapshot?.checkpointsCount ?? challenge.checkpointsCount,
+          status: runSnapshot?.status ?? 'audit',
+          eventType: entry.type,
+          summary: entry.summary,
+          amountDelta: entry.amountDelta,
+          eloDelta: entry.eloDelta,
+          honorDelta: entry.honorDelta,
+          txHash: hash,
+          timestampUtc: ts,
+        }).then((insertedId) => {
+          if (insertedId && runSnapshot?.status === 'active') {
+            setActiveRunId(insertedId);
+          }
+        });
+      }
+    },
+    [challenge, user]
+  );
 
   const handleAuthenticate = useCallback(
     (account: UserAccount) => {
@@ -271,6 +419,12 @@ export default function App() {
       setAccuracy(account.accuracy);
       setWalletBalance(account.walletBalance);
       setChallenge(createFreshChallenge(account));
+      setActiveRunId(null);
+      setCustomBlueprints([]);
+      setFriendships([]);
+      setMyRooms([]);
+      setPublicRooms([]);
+      setActiveRoomId(null);
       setFeed([]);
       setReviews([]);
       setAuditEntries([
@@ -294,16 +448,26 @@ export default function App() {
   );
 
   const handleSignOut = useCallback(async () => {
-    // Clear Supabase session
+    hydratedUserIdRef.current = null;
     if (supabase) {
       await supabase.auth.signOut();
     }
-    // Clear local state
     if (typeof window !== 'undefined') {
       localStorage.removeItem('supabase.auth.token');
       sessionStorage.removeItem('supabase.auth.token');
     }
     setUser(null);
+    setActiveRunId(null);
+    setCustomBlueprints([]);
+    setFriendships([]);
+    setMyRooms([]);
+    setPublicRooms([]);
+    setActiveRoomId(null);
+    setRoomSeats([]);
+    setAuditEntries([]);
+    setFeed([]);
+    setReviews([]);
+    setRoomInvites([]);
     setNewChallengeOpen(false);
     setCheckInOpen(false);
     navigateTo('/');
@@ -321,31 +485,66 @@ export default function App() {
   );
 
   const handleToggleDialRun = useCallback(() => {
-    setChallenge((prev) => ({
-      ...prev,
-      isRunning: !prev.isRunning,
-      forfeited: false,
-    }));
-  }, []);
+    setChallenge((prev) => {
+      const nextRunning = !prev.isRunning;
+      if (!nextRunning && user && user.mode !== 'guest' && activeRunIdRef.current) {
+        void updateRunInDb(activeRunIdRef.current, user.id, {
+          elapsedSeconds: prev.elapsedSeconds,
+          checkpointsCount: prev.checkpointsCount,
+        });
+      }
+      return {
+        ...prev,
+        isRunning: nextRunning,
+        forfeited: false,
+      };
+    });
+  }, [user]);
 
   const handleSlingProof = useCallback(() => {
+    const nextCheckpoints = challenge.checkpointsCount + 1;
+    const nextHonor = Math.min(100, honor + 1);
+    const nextElo = elo + 4;
+    const nextExp = (user?.exp ?? 0) + 25;
+    const nextRp = (user?.rp ?? 0) + 10;
+    const nextLevel = Math.max(1, Math.floor(nextExp / 100) + 1);
+
     setChallenge((prev) => ({
       ...prev,
-      checkpointsCount: prev.checkpointsCount + 1,
+      checkpointsCount: nextCheckpoints,
     }));
-    setHonor((h) => Math.min(100, h + 1));
-    setElo((e) => e + 4);
+    setHonor(nextHonor);
+    setElo(nextElo);
     setUser((prev) =>
       prev
         ? {
             ...prev,
-            exp: prev.exp + 25,
-            rp: prev.rp + 10,
-            elo: prev.elo + 4,
-            tierLabel: deriveTierLabel(prev.elo + 4, prev.level),
+            level: nextLevel,
+            exp: nextExp,
+            rp: nextRp,
+            elo: nextElo,
+            honor: nextHonor,
+            tierLabel: deriveTierLabel(nextElo, nextLevel),
           }
         : prev
     );
+
+    if (user && user.mode !== 'guest') {
+      void updateUserProfileInDb(user.id, {
+        level: nextLevel,
+        exp: nextExp,
+        rp: nextRp,
+        elo: nextElo,
+        honor: nextHonor,
+      });
+      if (activeRunIdRef.current) {
+        void updateRunInDb(activeRunIdRef.current, user.id, {
+          elapsedSeconds: challenge.elapsedSeconds,
+          checkpointsCount: nextCheckpoints,
+        });
+      }
+    }
+
     appendAudit({
       type: 'Sling Proof',
       summary: `Checkpoint proof logged for ${challenge.title}`,
@@ -354,29 +553,55 @@ export default function App() {
       honorDelta: 1,
     });
     showNotice('Proof logged with timestamp lock (+4 ELO, +25 EXP).');
-  }, [appendAudit, challenge.title, showNotice]);
+  }, [appendAudit, challenge.checkpointsCount, challenge.elapsedSeconds, challenge.title, elo, honor, showNotice, user]);
 
   const handleCheckInSubmit = useCallback(
     (note: string) => {
       const nextCount = challenge.checkpointsCount + 1;
+      const nextElapsed = Math.min(challenge.targetSeconds, challenge.elapsedSeconds + 120);
+      const nextElo = elo + 8;
+      const nextHonor = Math.min(100, honor + 1);
+      const nextExp = (user?.exp ?? 0) + 40;
+      const nextRp = (user?.rp ?? 0) + 15;
+      const nextLevel = Math.max(1, Math.floor(nextExp / 100) + 1);
+
       setChallenge((prev) => ({
         ...prev,
         checkpointsCount: nextCount,
-        elapsedSeconds: Math.min(prev.targetSeconds, prev.elapsedSeconds + 120),
+        elapsedSeconds: nextElapsed,
       }));
-      setElo((e) => e + 8);
-      setHonor((h) => Math.min(100, h + 1));
+      setElo(nextElo);
+      setHonor(nextHonor);
       setUser((prev) =>
         prev
           ? {
               ...prev,
-              exp: prev.exp + 40,
-              rp: prev.rp + 15,
-              elo: prev.elo + 8,
-              tierLabel: deriveTierLabel(prev.elo + 8, prev.level),
+              level: nextLevel,
+              exp: nextExp,
+              rp: nextRp,
+              elo: nextElo,
+              honor: nextHonor,
+              tierLabel: deriveTierLabel(nextElo, nextLevel),
             }
           : prev
       );
+
+      if (user && user.mode !== 'guest') {
+        void updateUserProfileInDb(user.id, {
+          level: nextLevel,
+          exp: nextExp,
+          rp: nextRp,
+          elo: nextElo,
+          honor: nextHonor,
+        });
+        if (activeRunIdRef.current) {
+          void updateRunInDb(activeRunIdRef.current, user.id, {
+            elapsedSeconds: nextElapsed,
+            checkpointsCount: nextCount,
+          });
+        }
+      }
+
       appendAudit({
         type: 'Checkpoint Proof',
         summary: `Checkpoint #${nextCount}: ${note}`,
@@ -386,10 +611,88 @@ export default function App() {
       });
       showNotice(`Checkpoint #${nextCount} verified and logged to Audit.`);
     },
-    [appendAudit, challenge.checkpointsCount, showNotice]
+    [appendAudit, challenge.checkpointsCount, challenge.elapsedSeconds, challenge.targetSeconds, elo, honor, showNotice, user]
   );
 
+  const handleCompleteRun = useCallback(() => {
+    const stakeRefund = challenge.stakeLocked ? challenge.stakeAmount : 0;
+    const nextWallet = walletBalance + stakeRefund;
+    const nextElo = elo + 18;
+    const nextHonor = Math.min(100, honor + 2);
+    const nextExp = (user?.exp ?? 0) + 65;
+    const nextRp = (user?.rp ?? 0) + 25;
+    const nextLevel = Math.max(1, Math.floor(nextExp / 100) + 1);
+
+    setChallenge((prev) => ({
+      ...prev,
+      isRunning: false,
+      stakeLocked: false,
+      elapsedSeconds: prev.targetSeconds,
+    }));
+    setWalletBalance(nextWallet);
+    setElo(nextElo);
+    setHonor(nextHonor);
+    setUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            level: nextLevel,
+            exp: nextExp,
+            rp: nextRp,
+            elo: nextElo,
+            honor: nextHonor,
+            walletBalance: nextWallet,
+            tierLabel: deriveTierLabel(nextElo, nextLevel),
+          }
+        : prev
+    );
+
+    if (user && user.mode !== 'guest') {
+      void updateUserProfileInDb(user.id, {
+        level: nextLevel,
+        exp: nextExp,
+        rp: nextRp,
+        elo: nextElo,
+        honor: nextHonor,
+        walletBalance: nextWallet,
+        lockedStake: 0,
+      });
+      if (activeRunIdRef.current) {
+        void updateRunInDb(activeRunIdRef.current, user.id, {
+          status: 'completed',
+          elapsedSeconds: challenge.targetSeconds,
+          stakeLocked: false,
+          eloDelta: 18,
+          honorDelta: 2,
+          amountDelta: stakeRefund,
+        });
+        setActiveRunId(null);
+      }
+    }
+
+    appendAudit(
+      {
+        type: 'Completed Run',
+        summary: `Completed sprint: ${challenge.title} (+18 ELO, +65 EXP${stakeRefund > 0 ? `, ₹${stakeRefund} stake returned` : ''})`,
+        amountDelta: stakeRefund,
+        eloDelta: 18,
+        honorDelta: 2,
+      },
+      {
+        status: 'completed',
+        elapsedSeconds: challenge.targetSeconds,
+        stakeLocked: false,
+      }
+    );
+    showNotice('Sprint completed & persisted (+18 ELO, +65 EXP).');
+  }, [appendAudit, challenge.stakeAmount, challenge.stakeLocked, challenge.targetSeconds, challenge.title, elo, honor, showNotice, user, walletBalance]);
+
   const handleForfeit = useCallback(() => {
+    const nextHonor = Math.max(0, honor - 3);
+    const nextAccuracy = Math.max(0, accuracy - 4);
+    const nextElo = Math.max(800, elo - 15);
+    const lostStake = challenge.stakeLocked ? challenge.stakeAmount : 0;
+
     setChallenge((prev) => ({
       ...prev,
       elapsedSeconds: 0,
@@ -398,18 +701,53 @@ export default function App() {
       forfeited: true,
       stakeLocked: false,
     }));
-    setHonor((h) => Math.max(0, h - 3));
-    setAccuracy((a) => Math.max(0, a - 4));
-    setElo((e) => Math.max(800, e - 15));
-    appendAudit({
-      type: 'Forfeit',
-      summary: `Forfeited sprint (timer reset to 00:00): ${challenge.title}`,
-      amountDelta: challenge.stakeLocked ? -challenge.stakeAmount : 0,
-      eloDelta: -15,
-      honorDelta: -3,
-    });
+    setHonor(nextHonor);
+    setAccuracy(nextAccuracy);
+    setElo(nextElo);
+    setUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            elo: nextElo,
+            honor: nextHonor,
+            accuracy: nextAccuracy,
+            tierLabel: deriveTierLabel(nextElo, prev.level),
+          }
+        : prev
+    );
+
+    if (user && user.mode !== 'guest') {
+      void updateUserProfileInDb(user.id, {
+        elo: nextElo,
+        honor: nextHonor,
+        accuracy: nextAccuracy,
+        lockedStake: 0,
+      });
+      if (activeRunIdRef.current) {
+        void updateRunInDb(activeRunIdRef.current, user.id, {
+          status: 'forfeited',
+          elapsedSeconds: 0,
+          stakeLocked: false,
+          eloDelta: -15,
+          honorDelta: -3,
+          amountDelta: -lostStake,
+        });
+        setActiveRunId(null);
+      }
+    }
+
+    appendAudit(
+      {
+        type: 'Forfeit',
+        summary: `Forfeited sprint (timer reset to 00:00): ${challenge.title}`,
+        amountDelta: -lostStake,
+        eloDelta: -15,
+        honorDelta: -3,
+      },
+      { status: 'forfeited', elapsedSeconds: 0, stakeLocked: false }
+    );
     showNotice('Sprint forfeited — timer reset to 00:00.');
-  }, [appendAudit, challenge.stakeAmount, challenge.stakeLocked, challenge.title, showNotice]);
+  }, [accuracy, appendAudit, challenge.stakeAmount, challenge.stakeLocked, challenge.title, elo, honor, showNotice, user]);
 
   const handleChangeStakeAmount = useCallback((nextAmount: number) => {
     setChallenge((prev) => (prev.stakeLocked ? prev : { ...prev, stakeAmount: nextAmount }));
@@ -422,10 +760,27 @@ export default function App() {
         showNotice('Vault balance is ₹0 or below stake — add funds in Audit to lock a stake.');
         return;
       }
+      const nextWallet = nextLocked
+        ? walletBalance - challenge.stakeAmount
+        : walletBalance + challenge.stakeAmount;
+
       setChallenge((prev) => ({ ...prev, stakeLocked: nextLocked }));
-      setWalletBalance((bal) =>
-        nextLocked ? bal - challenge.stakeAmount : bal + challenge.stakeAmount
-      );
+      setWalletBalance(nextWallet);
+      setUser((prev) => (prev ? { ...prev, walletBalance: nextWallet } : prev));
+
+      if (user && user.mode !== 'guest') {
+        void updateUserProfileInDb(user.id, {
+          walletBalance: nextWallet,
+          lockedStake: nextLocked ? challenge.stakeAmount : 0,
+        });
+        if (activeRunIdRef.current) {
+          void updateRunInDb(activeRunIdRef.current, user.id, {
+            stakeAmount: challenge.stakeAmount,
+            stakeLocked: nextLocked,
+          });
+        }
+      }
+
       appendAudit({
         type: 'Escrow Lock',
         summary: nextLocked
@@ -441,12 +796,19 @@ export default function App() {
           : `₹${challenge.stakeAmount} released back to your vault.`
       );
     },
-    [appendAudit, challenge.stakeAmount, challenge.stakeLocked, challenge.title, showNotice, walletBalance]
+    [appendAudit, challenge.stakeAmount, challenge.stakeLocked, challenge.title, showNotice, user, walletBalance]
   );
 
   const handleAddVaultFunds = useCallback(
     (amount: number) => {
-      setWalletBalance((b) => b + amount);
+      const nextWallet = walletBalance + amount;
+      setWalletBalance(nextWallet);
+      setUser((prev) => (prev ? { ...prev, walletBalance: nextWallet } : prev));
+
+      if (user && user.mode !== 'guest') {
+        void updateUserProfileInDb(user.id, { walletBalance: nextWallet });
+      }
+
       appendAudit({
         type: 'Escrow Lock',
         summary: `Added ₹${amount} to personal savings vault`,
@@ -456,7 +818,7 @@ export default function App() {
       });
       showNotice(`Added ₹${amount} to personal vault.`);
     },
-    [appendAudit, showNotice]
+    [appendAudit, showNotice, user, walletBalance]
   );
 
   const handleFeedArm = useCallback((id: string) => {
@@ -500,10 +862,11 @@ export default function App() {
       durationMinutes: number;
       stakeAmount: number;
       difficulty: 'Hard' | 'Extreme' | 'Mythic';
+      saveAsBlueprint?: boolean;
     }) => {
       const ratingPrefix =
         data.difficulty === 'Mythic' ? '2100' : data.difficulty === 'Extreme' ? '1850' : '1400';
-      setChallenge({
+      const nextChallenge: Challenge = {
         id: `chal-${Date.now()}`,
         title: data.title,
         category: data.category,
@@ -518,14 +881,49 @@ export default function App() {
         isRunning: true,
         forfeited: false,
         checkpointsCount: 0,
-      });
-      appendAudit({
-        type: 'Challenge Start',
-        summary: `Started sprint: ${data.title} (${data.durationMinutes}m · ₹${data.stakeAmount})`,
-        amountDelta: 0,
-        eloDelta: 0,
-        honorDelta: 0,
-      });
+      };
+      setChallenge(nextChallenge);
+
+      if (data.saveAsBlueprint) {
+        const bpDraft: Omit<BlueprintItem, 'id'> = {
+          title: data.title,
+          category: data.category,
+          eloRequirement: Number(ratingPrefix),
+          difficulty: data.difficulty,
+          durationMinutes: data.durationMinutes,
+          defaultStake: data.stakeAmount,
+          trackType: 'Track 1 Checkpoint Proof (EXIF + UTC)',
+          completionRate: '100%',
+          description: `Custom ${data.durationMinutes}-minute ${data.difficulty} sprint in ${data.category}.`,
+          isCustom: true,
+        };
+        if (user && user.mode !== 'guest') {
+          void insertBlueprintInDb(user.id, bpDraft).then((saved) => {
+            if (saved) {
+              setCustomBlueprints((prev) => [saved, ...prev]);
+            }
+          });
+        } else {
+          setCustomBlueprints((prev) => [
+            { ...bpDraft, id: `bp-local-${Date.now()}` },
+            ...prev,
+          ]);
+        }
+      }
+
+      appendAudit(
+        {
+          type: 'Challenge Start',
+          summary: `Started sprint: ${data.title} (${data.durationMinutes}m · ₹${data.stakeAmount})`,
+          amountDelta: 0,
+          eloDelta: 0,
+          honorDelta: 0,
+        },
+        {
+          ...nextChallenge,
+          status: 'active',
+        }
+      );
       handleSelectTab('Arena');
       showNotice(`Launched "${data.title}" in Arena.`);
     },
@@ -543,6 +941,187 @@ export default function App() {
       });
     },
     [handleCreateChallenge]
+  );
+
+  // Profile & Friends Persistence Callbacks
+  const handleUpdateProfile = useCallback(
+    async (patch: { displayName: string; username: string; bio: string }) => {
+      if (!user) return { ok: false, error: 'Not signed in.' };
+      if (user.mode !== 'guest') {
+        const res = await updateUserProfileInDb(user.id, patch);
+        if (!res.ok) return res;
+      }
+      setUser((prev) => (prev ? { ...prev, ...patch } : prev));
+      showNotice('Profile saved.');
+      return { ok: true };
+    },
+    [showNotice, user]
+  );
+
+  const handleSearchProfiles = useCallback(
+    async (query: string): Promise<PublicProfileSummary[]> => {
+      if (!user || user.mode === 'guest') return [];
+      return searchUserProfiles(query, user.id);
+    },
+    [user]
+  );
+
+  const handleSendFriendRequest = useCallback(
+    async (targetUserId: string) => {
+      if (!user || user.mode === 'guest') {
+        return { ok: false, error: 'Sign in to add friends.' };
+      }
+      const res = await sendFriendRequestInDb(user.id, targetUserId);
+      if (res.ok) {
+        const updated = await fetchFriendshipsBundle(user.id);
+        setFriendships(updated);
+        showNotice('Friend request sent.');
+      } else if (res.error) {
+        showNotice(res.error);
+      }
+      return res;
+    },
+    [showNotice, user]
+  );
+
+  const handleRespondFriendRequest = useCallback(
+    async (friendshipId: string, status: 'accepted' | 'declined') => {
+      if (!user || user.mode === 'guest') return;
+      await respondFriendRequestInDb(friendshipId, status);
+      const updated = await fetchFriendshipsBundle(user.id);
+      setFriendships(updated);
+      showNotice(status === 'accepted' ? 'Friend request accepted.' : 'Friend request declined.');
+    },
+    [showNotice, user]
+  );
+
+  const handleRemoveFriendship = useCallback(
+    async (friendshipId: string) => {
+      if (!user || user.mode === 'guest') return;
+      await removeFriendshipInDb(friendshipId);
+      const updated = await fetchFriendshipsBundle(user.id);
+      setFriendships(updated);
+      showNotice('Friend relationship removed.');
+    },
+    [showNotice, user]
+  );
+
+  // Public & Private Rooms Persistence Callbacks
+  const handleSelectRoom = useCallback(async (roomId: string) => {
+    setActiveRoomId(roomId);
+    const seats = await fetchRoomSeats(roomId);
+    setRoomSeats(seats);
+  }, []);
+
+  const handleSearchPublicRooms = useCallback(
+    async (query: string) => {
+      if (!user) return;
+      const rooms = await fetchPublicRooms(query, user.id);
+      setPublicRooms(rooms);
+    },
+    [user]
+  );
+
+  const handleCreateRoom = useCallback(
+    async (payload: {
+      name: string;
+      description: string;
+      category: string;
+      difficulty: 'Standard' | 'Hard' | 'Extreme' | 'Mythic';
+      durationMinutes: number;
+      defaultStake: number;
+      eloFloor: number;
+      maxSeats: number;
+      isPublic: boolean;
+    }) => {
+      if (!user || user.mode === 'guest') {
+        return { ok: false, error: 'Sign in with an account to create rooms.' };
+      }
+      const res = await createRoomInDb({
+        creator: user,
+        ...payload,
+        activeChallengeTitle: challenge.title,
+      });
+      if (!res.room) {
+        return { ok: false, error: res.error || 'Failed creating room.' };
+      }
+      const [mine, pub, seats] = await Promise.all([
+        fetchMyRooms(user.id),
+        fetchPublicRooms('', user.id),
+        fetchRoomSeats(res.room.id),
+      ]);
+      setMyRooms(mine);
+      setPublicRooms(pub);
+      setActiveRoomId(res.room.id);
+      setRoomSeats(seats);
+      showNotice(`Created ${res.room.isPublic ? 'public' : 'private'} room (${res.room.code}).`);
+      return { ok: true };
+    },
+    [challenge.title, showNotice, user]
+  );
+
+  const handleJoinPublicRoom = useCallback(
+    async (room: ArenaRoom) => {
+      if (!user || user.mode === 'guest') return;
+      const res = await joinPublicRoomInDb(room, user, challenge.title);
+      if (!res.ok) {
+        showNotice(res.error || 'Could not join room.');
+        return;
+      }
+      const [mine, pub, seats] = await Promise.all([
+        fetchMyRooms(user.id),
+        fetchPublicRooms('', user.id),
+        fetchRoomSeats(room.id),
+      ]);
+      setMyRooms(mine);
+      setPublicRooms(pub);
+      setActiveRoomId(room.id);
+      setRoomSeats(seats);
+      showNotice(`Joined ${room.name} (${room.code}).`);
+    },
+    [challenge.title, showNotice, user]
+  );
+
+  const handleJoinRoomByCode = useCallback(
+    async (code: string) => {
+      if (!user || user.mode === 'guest') {
+        return { ok: false, error: 'Sign in with an account to join private rooms.' };
+      }
+      const res = await joinPrivateRoomByCodeInDb(code, challenge.title);
+      if (!res.roomId) {
+        return { ok: false, error: res.error || 'Room code not found.' };
+      }
+      const [mine, pub, seats] = await Promise.all([
+        fetchMyRooms(user.id),
+        fetchPublicRooms('', user.id),
+        fetchRoomSeats(res.roomId),
+      ]);
+      setMyRooms(mine);
+      setPublicRooms(pub);
+      setActiveRoomId(res.roomId);
+      setRoomSeats(seats);
+      showNotice('Joined private room.');
+      return { ok: true };
+    },
+    [challenge.title, showNotice, user]
+  );
+
+  const handleLeaveRoom = useCallback(
+    async (roomId: string) => {
+      if (!user || user.mode === 'guest') return;
+      await leaveRoomInDb(roomId, user.id);
+      const [mine, pub] = await Promise.all([
+        fetchMyRooms(user.id),
+        fetchPublicRooms('', user.id),
+      ]);
+      setMyRooms(mine);
+      setPublicRooms(pub);
+      const nextRoomId = mine[0]?.id ?? null;
+      setActiveRoomId(nextRoomId);
+      setRoomSeats(nextRoomId ? await fetchRoomSeats(nextRoomId) : []);
+      showNotice('Left room.');
+    },
+    [showNotice, user]
   );
 
   const handleChallengeCompetitor = useCallback(
@@ -572,10 +1151,26 @@ export default function App() {
 
   const handleVerifyReview = useCallback(
     (id: string) => {
+      const nextHonor = Math.min(100, honor + 1);
+      const nextElo = elo + 2;
       setReviews((prev) =>
         prev.map((r) => (r.id === id ? { ...r, status: 'verified' } : r))
       );
-      setHonor((h) => Math.min(100, h + 1));
+      setHonor(nextHonor);
+      setElo(nextElo);
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              honor: nextHonor,
+              elo: nextElo,
+              tierLabel: deriveTierLabel(nextElo, prev.level),
+            }
+          : prev
+      );
+      if (user && user.mode !== 'guest') {
+        void updateUserProfileInDb(user.id, { honor: nextHonor, elo: nextElo });
+      }
       appendAudit({
         type: 'Checkpoint Proof',
         summary: `Peer-verified checkpoint submission (${id})`,
@@ -585,7 +1180,7 @@ export default function App() {
       });
       showNotice('Peer proof verified (+1 Honor).');
     },
-    [appendAudit, showNotice]
+    [appendAudit, elo, honor, showNotice, user]
   );
 
   const handleFlagReview = useCallback(
@@ -600,11 +1195,17 @@ export default function App() {
 
   const handleAcceptInvite = useCallback(
     (invite: RoomInvite) => {
+      const nextHonor = Math.min(100, honor + 1);
       setRoomInvites((prev) =>
         prev.map((item) =>
           item.id === invite.id ? { ...item, status: 'accepted' } : item
         )
       );
+      setHonor(nextHonor);
+      setUser((prev) => (prev ? { ...prev, honor: nextHonor } : prev));
+      if (user && user.mode !== 'guest') {
+        void updateUserProfileInDb(user.id, { honor: nextHonor });
+      }
       appendAudit({
         type: 'Room Invite',
         summary: `Accepted room invite: ${invite.challengeTitle} from ${invite.hostHandle}`,
@@ -612,10 +1213,9 @@ export default function App() {
         eloDelta: 0,
         honorDelta: 1,
       });
-      setHonor((h) => Math.min(100, h + 1));
       showNotice(`Invite accepted — ${invite.seatLabel} reserved for ${invite.challengeTitle}.`);
     },
-    [appendAudit, showNotice]
+    [appendAudit, honor, showNotice, user]
   );
 
   const handleDismissInvite = useCallback(
@@ -705,6 +1305,9 @@ export default function App() {
             onNavigate={navigateTo}
             onRegisterAccount={setLastRegisteredDraft}
             onAuthenticate={handleAuthenticate}
+            onSupabaseAuthenticated={(authUser) =>
+              hydrateSupabaseUser(authUser, { forceNavigate: true })
+            }
           />
         )}
 
@@ -736,7 +1339,8 @@ export default function App() {
                   accuracy={accuracy}
                   walletBalance={walletBalance}
                   rooms={roomSeats}
-                  blueprints={INITIAL_BLUEPRINTS}
+                  publicRoomsCount={publicRooms.length}
+                  blueprints={allBlueprints}
                   reviews={reviews}
                   invites={roomInvites}
                   auditEntries={auditEntries}
@@ -760,6 +1364,7 @@ export default function App() {
                   onOpenCheckIn={() => setCheckInOpen(true)}
                   onToggleDialRun={handleToggleDialRun}
                   onSlingProof={handleSlingProof}
+                  onCompleteRun={handleCompleteRun}
                   onForfeit={handleForfeit}
                   onToggleStake={handleToggleStake}
                   onChangeStakeAmount={handleChangeStakeAmount}
@@ -771,7 +1376,7 @@ export default function App() {
 
               {activeTab === 'Blueprints' && (
                 <BlueprintsView
-                  blueprints={INITIAL_BLUEPRINTS}
+                  blueprints={allBlueprints}
                   activeTitle={challenge.title}
                   onLaunchBlueprint={handleLaunchBlueprint}
                   onOpenNewChallenge={() => setNewChallengeOpen(true)}
@@ -781,7 +1386,18 @@ export default function App() {
               {activeTab === 'Rooms' && (
                 <RoomsView
                   currentUsername={user.username}
+                  userMode={user.mode}
+                  userElo={elo}
                   seats={roomSeats}
+                  myRooms={myRooms}
+                  publicRooms={publicRooms}
+                  activeRoomId={activeRoomId}
+                  onSelectRoom={handleSelectRoom}
+                  onCreateRoom={handleCreateRoom}
+                  onSearchPublicRooms={handleSearchPublicRooms}
+                  onJoinPublicRoom={handleJoinPublicRoom}
+                  onJoinRoomByCode={handleJoinRoomByCode}
+                  onLeaveRoom={handleLeaveRoom}
                   onChallengeCompetitor={handleChallengeCompetitor}
                 />
               )}
@@ -828,6 +1444,12 @@ export default function App() {
                   walletBalance={walletBalance}
                   challenge={challenge}
                   utcClock={utcClock}
+                  friendships={friendships}
+                  onUpdateProfile={handleUpdateProfile}
+                  onSearchProfiles={handleSearchProfiles}
+                  onSendFriendRequest={handleSendFriendRequest}
+                  onRespondFriendRequest={handleRespondFriendRequest}
+                  onRemoveFriendship={handleRemoveFriendship}
                   onNavigateTab={handleSelectTab}
                   onSignOut={handleSignOut}
                 />

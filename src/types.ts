@@ -9,6 +9,7 @@ export interface UserAccount {
   displayName: string;
   username: string;
   email: string;
+  bio?: string;
   mode: 'registered' | 'signed_in' | 'google' | 'guest';
   level: number;
   exp: number;
@@ -17,7 +18,46 @@ export interface UserAccount {
   honor: number;
   accuracy: number;
   walletBalance: number;
+  roomCredits?: number;
   tierLabel: string;
+}
+
+export interface PublicProfileSummary {
+  id: string;
+  username: string;
+  displayName: string;
+  bio: string;
+  level: number;
+  elo: number;
+  honor: number;
+  accuracy: number;
+}
+
+export interface FriendshipRecord {
+  id: string;
+  requesterId: string;
+  addresseeId: string;
+  status: 'pending' | 'accepted' | 'declined';
+  createdAt: string;
+  friend: PublicProfileSummary;
+}
+
+export interface ArenaRoom {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  category: string;
+  difficulty: 'Standard' | 'Hard' | 'Extreme' | 'Mythic';
+  durationMinutes: number;
+  defaultStake: number;
+  eloFloor: number;
+  maxSeats: number;
+  isPublic: boolean;
+  creatorId: string;
+  memberCount: number;
+  isMember: boolean;
+  createdAt: string;
 }
 
 export interface Challenge {
@@ -63,10 +103,12 @@ export interface BlueprintItem {
   trackType: string;
   completionRate: string;
   description: string;
+  isCustom?: boolean;
 }
 
 export interface RoomSeat {
   seatNumber: number;
+  userId?: string;
   handle: string;
   name: string;
   elo: number;
@@ -98,6 +140,7 @@ export interface AuditEntry {
     | 'Feed Action'
     | 'Forfeit'
     | 'Challenge Start'
+    | 'Completed Run'
     | 'Room Invite';
   summary: string;
   amountDelta: number;

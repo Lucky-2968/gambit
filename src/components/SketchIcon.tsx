@@ -19,14 +19,17 @@ export type SketchIconName =
   | 'chevron_right'
   | 'close'
   | 'confirmation_number'
+  | 'content_copy'
   | 'dark_mode'
   | 'delete_sweep'
   | 'diamond'
   | 'drag_indicator'
+  | 'edit'
   | 'fact_check'
   | 'fingerprint'
   | 'flag'
   | 'grid_view'
+  | 'group_add'
   | 'groups'
   | 'home'
   | 'hourglass_top'
@@ -42,10 +45,14 @@ export type SketchIconName =
   | 'notifications'
   | 'person'
   | 'person_add'
+  | 'person_remove'
   | 'photo_camera'
   | 'play_arrow'
+  | 'public'
   | 'receipt_long'
   | 'restart_alt'
+  | 'save'
+  | 'search'
   | 'security'
   | 'shield'
   | 'skip_next'
@@ -586,6 +593,68 @@ function renderGlyph(name: string): React.ReactNode {
           <path d="M5.5 14.1L9.7 18.3" />
           <path d="M18.5 14.1L14.3 18.3" />
           <path d="M5.4 18.5L7.6 16.3M18.6 18.5L16.4 16.3" />
+        </>
+      );
+
+    case 'search':
+      return (
+        <>
+          <path d="M10.8 5.2C14 5.2 16.4 7.6 16.4 10.8C16.4 14 14 16.4 10.8 16.4C7.6 16.4 5.2 14 5.2 10.8C5.2 7.8 7.5 5.4 10.4 5.2" />
+          <path d="M14.9 14.9Q17.1 17 19.2 19.1" />
+        </>
+      );
+
+    case 'public':
+      return (
+        <>
+          <path d="M12 4.8C16 4.8 19.2 8 19.2 12C19.2 16 16 19.2 12 19.2C8 19.2 4.8 16 4.8 12C4.8 8.3 7.7 5.1 11.4 4.8" />
+          <path d="M5.4 12Q12 11.5 18.6 12" />
+          <path d="M12 5Q14.8 8.5 14.8 12Q14.8 15.5 12 19" />
+          <path d="M12 5Q9.2 8.5 9.2 12Q9.2 15.5 12 19" />
+        </>
+      );
+
+    case 'person_remove':
+      return (
+        <>
+          <path d="M9.8 11.4C8.1 11.4 7 10.1 7.1 8.4C7.2 6.7 8.3 5.5 9.8 5.5C11.4 5.5 12.5 6.7 12.5 8.4C12.5 9.8 11.7 11 10.5 11.3" />
+          <path d="M4.4 18.7Q5.1 14.4 9.8 14.2Q14.3 14.4 15 18.7" />
+          <path d="M15.1 10.8L19.8 10.7" />
+        </>
+      );
+
+    case 'group_add':
+      return (
+        <>
+          <path d="M9.2 11.1C7.6 11.1 6.6 9.8 6.7 8.2C6.8 6.6 7.9 5.5 9.3 5.5C10.7 5.5 11.8 6.6 11.8 8.2" />
+          <path d="M4.3 18.5Q4.7 14.4 9.2 14.2Q13.6 14.4 14 18.5" />
+          <path d="M17.4 8.6L17.3 13.4" />
+          <path d="M15 11L19.7 10.9" />
+        </>
+      );
+
+    case 'edit':
+      return (
+        <>
+          <path d="M5 18.9L6.1 14.9L15.6 5.4Q17 4.7 18.3 6Q19.5 7.3 18.7 8.6L9.2 18.1Z" />
+          <path d="M13.9 7.1L16.9 10.1" />
+        </>
+      );
+
+    case 'save':
+      return (
+        <>
+          <path d="M5.4 5.4Q11 5.1 15.8 5.4L18.6 8.3L18.6 18.5Q12 18.9 5.4 18.5Z" />
+          <path d="M8.5 5.5L8.5 9.5Q11.5 9.7 14.5 9.5L14.5 5.5" />
+          <path d="M8.2 18.4L8.2 13.8Q12 13.5 15.8 13.8L15.8 18.4" />
+        </>
+      );
+
+    case 'content_copy':
+      return (
+        <>
+          <path d="M8.5 8.5Q13.2 8.2 17.8 8.5Q18.1 13.8 17.8 19Q13.2 19.3 8.5 19Q8.2 13.8 8.5 8.5" />
+          <path d="M6.2 15.6Q5.8 10.5 6.2 5.4Q10.8 5.1 15.4 5.4" />
         </>
       );
 

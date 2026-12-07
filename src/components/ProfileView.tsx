@@ -1,5 +1,13 @@
-import React, { useMemo } from 'react';
-import { Challenge, GlassStyle, NavTab, ThemeMode, UserAccount } from '../types';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Challenge,
+  FriendshipRecord,
+  GlassStyle,
+  NavTab,
+  PublicProfileSummary,
+  ThemeMode,
+  UserAccount,
+} from '../types';
 import ProfileCard from './reactbits/ProfileCard';
 import { SketchIcon } from './SketchIcon';
 
@@ -14,6 +22,19 @@ interface ProfileViewProps {
   walletBalance: number;
   challenge: Challenge;
   utcClock: string;
+  friendships: FriendshipRecord[];
+  onUpdateProfile: (patch: {
+    displayName: string;
+    username: string;
+    bio: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  onSearchProfiles: (query: string) => Promise<PublicProfileSummary[]>;
+  onSendFriendRequest: (targetUserId: string) => Promise<{ ok: boolean; error?: string }>;
+  onRespondFriendRequest: (
+    friendshipId: string,
+    status: 'accepted' | 'declined'
+  ) => Promise<void>;
+  onRemoveFriendship: (friendshipId: string) => Promise<void>;
   onNavigateTab: (tab: NavTab) => void;
   onSignOut: () => void;
 }
@@ -103,6 +124,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   walletBalance,
   challenge,
   utcClock,
+  friendships,
+  onUpdateProfile,
+  onSearchProfiles,
+  onSendFriendRequest,
+  onRespondFriendRequest,
+  onRemoveFriendship,
   onNavigateTab,
   onSignOut,
 }) => {
@@ -111,6 +138,91 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     () => buildMiniAvatarSvg(theme, getInitials(user.displayName)),
     [theme, user.displayName]
   );
+
+  // Profile Editor State
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [editDisplayName, setEditDisplayName] = useState(user.displayName);
+  const [editUsername, setEditUsername] = useState(user.username);
+  const [editBio, setEditBio] = useState(user.bio ?? '');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setEditDisplayName(user.displayName);
+    setEditUsername(user.username);
+    setEditBio(user.bio ?? '');
+  }, [user.displayName, user.username, user.bio]);
+
+  // Friends & Competitor Search State
+  const [friendQuery, setFriendQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<PublicProfileSummary[]>([]);
+  const [searchingFriends, setSearchingFriends] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [busyFriendId, setBusyFriendId] = useState<string | null>(null);
+
+  const acceptedFriends = useMemo(
+    () => friendships.filter((f) => f.status === 'accepted'),
+    [friendships]
+  );
+  const incomingRequests = useMemo(
+    () => friendships.filter((f) => f.status === 'pending' && f.addresseeId === user.id),
+    [friendships, user.id]
+  );
+  const outgoingRequests = useMemo(
+    () => friendships.filter((f) => f.status === 'pending' && f.requesterId === user.id),
+    [friendships, user.id]
+  );
+
+  const relationshipByUserId = useMemo(() => {
+    const map = new Map<string, FriendshipRecord>();
+    for (const f of friendships) {
+      map.set(f.friend.id, f);
+    }
+    return map;
+  }, [friendships]);
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanDisplay = editDisplayName.trim();
+    const cleanUser = editUsername.trim().toLowerCase().replace(/^@+/, '');
+    if (cleanDisplay.length < 2) {
+      setProfileError('Display name must be at least 2 characters.');
+      return;
+    }
+    if (!/^[a-z0-9_]{3,24}$/.test(cleanUser)) {
+      setProfileError('Username must be 3-24 lowercase letters, numbers, or underscores.');
+      return;
+    }
+    setProfileError(null);
+    setSavingProfile(true);
+    const res = await onUpdateProfile({
+      displayName: cleanDisplay,
+      username: cleanUser,
+      bio: editBio.trim(),
+    });
+    setSavingProfile(false);
+    if (!res.ok) {
+      setProfileError(res.error || 'Could not update profile.');
+      return;
+    }
+    setEditingProfile(false);
+  };
+
+  const handleRunSearch = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (user.mode === 'guest') return;
+    setSearchingFriends(true);
+    setHasSearched(true);
+    const results = await onSearchProfiles(friendQuery);
+    setSearchResults(results);
+    setSearchingFriends(false);
+  };
+
+  const handleAddFriend = async (targetId: string) => {
+    setBusyFriendId(targetId);
+    await onSendFriendRequest(targetId);
+    setBusyFriendId(null);
+  };
 
   return (
     <div className="flex flex-col gap-gutter-lg">
@@ -396,8 +508,334 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </div>
             </div>
           </article>
+
+          {/* Identity & Bio Editor */}
+          <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md md:p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-md">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-sm">
+              <div>
+                <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                  Competitor Identity
+                </h2>
+                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {user.bio ? user.bio : 'Customize your public handle, display name, and competitor bio.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileError(null);
+                  setEditingProfile((v) => !v);
+                }}
+                className="px-gutter-md py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-md inline-flex items-center gap-1.5 hover:border-burnished-amber/60 transition-colors cursor-pointer"
+              >
+                <SketchIcon name={editingProfile ? 'close' : 'edit'} className="text-[16px]" />
+                <span>{editingProfile ? 'Cancel' : 'Edit Profile'}</span>
+              </button>
+            </div>
+
+            {editingProfile && (
+              <form onSubmit={handleSaveProfile} className="flex flex-col gap-gutter-sm">
+                {profileError && (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-terracotta/40 bg-terracotta/10 px-3 py-2 text-body-sm text-terracotta dark:text-dark-secondary"
+                  >
+                    {profileError}
+                  </div>
+                )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                      Display Name
+                    </span>
+                    <input
+                      type="text"
+                      value={editDisplayName}
+                      onChange={(e) => setEditDisplayName(e.target.value)}
+                      className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                      Username
+                    </span>
+                    <input
+                      type="text"
+                      value={editUsername}
+                      onChange={(e) => setEditUsername(e.target.value)}
+                      className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+                    />
+                  </label>
+                </div>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                    Focus Bio
+                  </span>
+                  <input
+                    type="text"
+                    value={editBio}
+                    onChange={(e) => setEditBio(e.target.value)}
+                    placeholder="Systems builder · Daily 45m sprints"
+                    maxLength={140}
+                    className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+                  />
+                </label>
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="submit"
+                    disabled={savingProfile}
+                    className="px-gutter-lg py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md inline-flex items-center gap-1.5 hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-60"
+                  >
+                    <SketchIcon name="save" className="text-[16px]" />
+                    <span>{savingProfile ? 'Saving...' : 'Save Changes'}</span>
+                  </button>
+                </div>
+              </form>
+            )}
+          </article>
         </div>
       </div>
+
+      {/* Friends & Competitor Discovery */}
+      <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md md:p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-md">
+        <div className="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-sm">
+          <div>
+            <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+              Friends &amp; Competitor Discovery
+            </h2>
+            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Search verified competitors by username or display name, manage requests, and track friends&apos; live Elo &amp; Honor.
+            </p>
+          </div>
+          <span className="font-mono text-mono-sm text-burnished-amber dark:text-dark-primary tabular-nums">
+            {acceptedFriends.length} {acceptedFriends.length === 1 ? 'Friend' : 'Friends'}
+          </span>
+        </div>
+
+        {user.mode === 'guest' ? (
+          <div className="rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low/70 dark:bg-dark-surface-container/70 p-gutter-md font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Sign in with an email or Google account to search competitors, send friend requests, and persist your friends list.
+          </div>
+        ) : (
+          <div className="flex flex-col gap-gutter-md">
+            {/* Search Form */}
+            <form onSubmit={handleRunSearch} className="flex flex-col sm:flex-row gap-gutter-sm">
+              <div className="relative flex-1 min-w-0">
+                <SketchIcon
+                  name="search"
+                  className="text-[18px] text-light-on-surface-variant dark:text-dark-on-surface-variant absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                />
+                <input
+                  type="text"
+                  value={friendQuery}
+                  onChange={(e) => setFriendQuery(e.target.value)}
+                  placeholder="Search competitors by @username or display name..."
+                  className="w-full h-11 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant pl-10 pr-4 text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/60 dark:placeholder:text-dark-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={searchingFriends}
+                className="h-11 px-gutter-lg rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md inline-flex items-center justify-center gap-2 hover:opacity-95 transition-opacity whitespace-nowrap cursor-pointer disabled:opacity-60"
+              >
+                <SketchIcon name="search" className="text-[17px]" />
+                <span>{searchingFriends ? 'Searching...' : 'Find Competitors'}</span>
+              </button>
+            </form>
+
+            {/* Search Results */}
+            {hasSearched && (
+              <div className="flex flex-col gap-gutter-sm">
+                <div className="flex items-center justify-between">
+                  <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Search Results ({searchResults.length})
+                  </span>
+                </div>
+                {searchResults.length === 0 ? (
+                  <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant py-2">
+                    No matching competitors found. Try another handle or browse all active profiles with an empty search.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
+                    {searchResults.map((profile) => {
+                      const rel = relationshipByUserId.get(profile.id);
+                      return (
+                        <div
+                          key={profile.id}
+                          className="rounded-lg bg-light-surface-container-low/80 dark:bg-dark-surface-container/80 border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-sm"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                              {profile.displayName}
+                            </p>
+                            <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                              @{profile.username} • Lv {profile.level} • {profile.elo} ELO • {profile.honor} Honor
+                            </p>
+                          </div>
+
+                          {rel?.status === 'accepted' ? (
+                            <span className="font-label text-label-sm text-success shrink-0 px-2.5 py-1 rounded-full bg-success/10 border border-success/25">
+                              Friends
+                            </span>
+                          ) : rel?.status === 'pending' ? (
+                            <span className="font-label text-label-sm text-burnished-amber dark:text-dark-primary shrink-0 px-2.5 py-1 rounded-full bg-burnished-amber/10 border border-burnished-amber/25">
+                              {rel.requesterId === user.id ? 'Requested' : 'Incoming'}
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={busyFriendId === profile.id}
+                              onClick={() => handleAddFriend(profile.id)}
+                              className="px-3 py-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm inline-flex items-center gap-1.5 hover:opacity-95 transition-opacity shrink-0 cursor-pointer disabled:opacity-60"
+                            >
+                              <SketchIcon name="person_add" className="text-[15px]" />
+                              <span>Add Friend</span>
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Incoming & Outgoing Pending Requests */}
+            {(incomingRequests.length > 0 || outgoingRequests.length > 0) && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                {incomingRequests.length > 0 && (
+                  <div className="flex flex-col gap-gutter-xs">
+                    <span className="font-label text-label-sm uppercase tracking-wider text-burnished-amber dark:text-dark-primary">
+                      Incoming Requests ({incomingRequests.length})
+                    </span>
+                    <div className="flex flex-col gap-2">
+                      {incomingRequests.map((req) => (
+                        <div
+                          key={req.id}
+                          className="rounded-lg border border-burnished-amber/35 bg-burnished-amber/5 p-gutter-sm flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                              {req.friend.displayName}
+                            </p>
+                            <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                              @{req.friend.username} • {req.friend.elo} ELO • Lv {req.friend.level}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => onRespondFriendRequest(req.id, 'accepted')}
+                              className="px-3 py-1 rounded-full bg-success text-on-success font-label text-label-sm cursor-pointer hover:opacity-95"
+                            >
+                              Accept
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onRespondFriendRequest(req.id, 'declined')}
+                              className="px-2.5 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm cursor-pointer hover:text-terracotta"
+                            >
+                              Decline
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {outgoingRequests.length > 0 && (
+                  <div className="flex flex-col gap-gutter-xs">
+                    <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      Sent Requests ({outgoingRequests.length})
+                    </span>
+                    <div className="flex flex-col gap-2">
+                      {outgoingRequests.map((req) => (
+                        <div
+                          key={req.id}
+                          className="rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low/70 dark:bg-dark-surface-container/70 p-gutter-sm flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                              {req.friend.displayName}
+                            </p>
+                            <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                              @{req.friend.username} • Pending approval
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onRemoveFriendship(req.id)}
+                            className="px-2.5 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm cursor-pointer hover:text-terracotta"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Accepted Friends List */}
+            <div className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Your Friends ({acceptedFriends.length})
+              </span>
+              {acceptedFriends.length === 0 ? (
+                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant py-2">
+                  No friends added yet. Search above to connect with competitors and track their Elo, Level, and Honor.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-sm">
+                  {acceptedFriends.map((rel) => (
+                    <div
+                      key={rel.id}
+                      className="rounded-lg bg-light-surface-container-low/80 dark:bg-dark-surface-container/80 border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                            {rel.friend.displayName}
+                          </p>
+                          <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                            @{rel.friend.username}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onRemoveFriendship(rel.id)}
+                          aria-label={`Remove ${rel.friend.displayName}`}
+                          title="Remove friend"
+                          className="w-8 h-8 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-terracotta hover:border-terracotta/50 flex items-center justify-center shrink-0 cursor-pointer"
+                        >
+                          <SketchIcon name="person_remove" className="text-[16px]" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 font-mono text-[11px] tabular-nums">
+                        <div>
+                          <span className="block text-light-on-surface-variant dark:text-dark-on-surface-variant">ELO</span>
+                          <span className="text-burnished-amber dark:text-dark-primary font-semibold">{rel.friend.elo}</span>
+                        </div>
+                        <div>
+                          <span className="block text-light-on-surface-variant dark:text-dark-on-surface-variant">LEVEL</span>
+                          <span className="text-light-on-surface dark:text-dark-on-surface font-semibold">Lv {rel.friend.level}</span>
+                        </div>
+                        <div>
+                          <span className="block text-light-on-surface-variant dark:text-dark-on-surface-variant">HONOR</span>
+                          <span className="text-success font-semibold">{rel.friend.honor}/100</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </article>
     </div>
   );
 };

@@ -23,6 +23,7 @@ interface DashboardViewProps {
   accuracy: number;
   walletBalance: number;
   rooms: RoomSeat[];
+  publicRoomsCount?: number;
   blueprints: BlueprintItem[];
   reviews: ReviewSubmission[];
   invites: RoomInvite[];
@@ -47,6 +48,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   accuracy,
   walletBalance,
   rooms,
+  publicRoomsCount = 0,
   blueprints,
   reviews,
   invites,
@@ -338,17 +340,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           >
             <div className="flex items-center justify-between">
               <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Private Elo Rooms
+                Arena Rooms {publicRoomsCount > 0 ? `• ${publicRoomsCount} Public` : ''}
               </span>
               <button
                 type="button"
                 onClick={() => onNavigateTab('Rooms')}
-                aria-label={rooms.length > 0 ? `View all ${rooms.length} rooms` : 'Open Rooms'}
+                aria-label={rooms.length > 0 ? `View all ${rooms.length} seats` : 'Open Rooms'}
                 title={rooms.length > 0 ? `View all ${rooms.length}` : 'Open Rooms'}
                 className="inline-flex items-center gap-1 font-mono text-mono-sm text-burnished-amber dark:text-dark-primary hover:underline cursor-pointer"
               >
                 <span className="hidden sm:inline">
-                  {rooms.length > 0 ? `View all ${rooms.length}` : 'Open Rooms'}
+                  {rooms.length > 0 ? `View all ${rooms.length}` : 'Explore Rooms'}
                 </span>
                 <SketchIcon name="arrow_forward" className="text-[16px] sm:hidden" />
               </button>
@@ -356,7 +358,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             {featuredRooms.length === 0 ? (
               <p className="py-3 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                No active room seats occupied yet. Check Room Invites or open Rooms to join a cohort.
+                No active room seats occupied yet. Create a room or search {publicRoomsCount > 0 ? `${publicRoomsCount} public cohorts` : 'public rooms'} to join.
               </p>
             ) : (
               <div className="flex flex-col divide-y divide-light-outline-variant/60 dark:divide-dark-outline-variant/60">

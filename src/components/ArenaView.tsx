@@ -28,6 +28,7 @@ interface ArenaViewProps {
   onOpenCheckIn: () => void;
   onToggleDialRun: () => void;
   onSlingProof: () => void;
+  onCompleteRun: () => void;
   onForfeit: () => void;
   onToggleStake: (locked: boolean) => void;
   onChangeStakeAmount: (amount: number) => void;
@@ -50,6 +51,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
   onOpenCheckIn,
   onToggleDialRun,
   onSlingProof,
+  onCompleteRun,
   onForfeit,
   onToggleStake,
   onChangeStakeAmount,
@@ -336,6 +338,19 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                   Sling Proof
                 </span>
               </div>
+
+              {(challenge.elapsedSeconds > 0 || challenge.checkpointsCount > 0) && !challenge.forfeited && (
+                <button
+                  type="button"
+                  onClick={onCompleteRun}
+                  aria-label="Complete Run"
+                  title="Complete Run & Claim Standing"
+                  className="h-10 px-gutter-md rounded-full bg-success text-on-success font-label text-label-md inline-flex items-center gap-1.5 hover:opacity-95 transition-opacity whitespace-nowrap cursor-pointer"
+                >
+                  <SketchIcon name="verified" className="text-[17px]" />
+                  <span>Complete Run</span>
+                </button>
+              )}
 
               <div className="hidden md:block">
                 <HoldButton
