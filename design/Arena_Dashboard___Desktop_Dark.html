@@ -1,0 +1,602 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gambit — Arena Dashboard (Desktop Dark)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="18dcdee574381c93===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'burnished-amber': '#D97706',
+        'terracotta': '#C25934',
+        'warm-alabaster': '#FAF7F2',
+        'warm-sand': '#E5DDD0',
+        'charcoal-espresso': '#1C1917',
+        'warm-taupe': '#6E645A',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'light-primary': '#8D4B00',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#FFEDE3',
+        'light-on-primary-container': '#2F1500',
+        'light-secondary': '#A0401D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFDBD0',
+        'light-on-secondary-container': '#390C00',
+        'light-background': '#FAF7F2',
+        'light-on-background': '#1C1917',
+        'light-surface': '#FAF7F2',
+        'light-on-surface': '#1C1917',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F6F3EE',
+        'light-surface-container': '#F0EDE9',
+        'light-surface-container-high': '#EBE8E3',
+        'light-on-surface-variant': '#6E645A',
+        'light-outline': '#887364',
+        'light-outline-variant': '#E5DDD0',
+        'dark-primary': '#FFB77D',
+        'dark-on-primary': '#4D2600',
+        'dark-primary-container': '#6E3900',
+        'dark-on-primary-container': '#FFEDE3',
+        'dark-secondary': '#FFB59D',
+        'dark-on-secondary': '#5D1900',
+        'dark-secondary-container': '#802906',
+        'dark-on-secondary-container': '#FFDBD0',
+        'dark-background': '#131411',
+        'dark-on-background': '#E5E2DD',
+        'dark-surface': '#131411',
+        'dark-on-surface': '#E5E2DD',
+        'dark-surface-container-lowest': '#0E0E0C',
+        'dark-surface-container-low': '#1C1C19',
+        'dark-surface-container': '#20201D',
+        'dark-surface-container-high': '#2A2A27',
+        'dark-on-surface-variant': '#B8AEA4',
+        'dark-outline': '#A38C7C',
+        'dark-outline-variant': '#353532',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Crimson Pro"', 'sans-serif'],
+        'headline': ['"Crimson Pro"', 'sans-serif'],
+        'title': ['"Recursive"', 'sans-serif'],
+        'body': ['"Recursive"', 'sans-serif'],
+        'label': ['"Recursive"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-display': ['48px', { lineHeight: '52px', letterSpacing: '-1px', fontWeight: '600' }],
+        'mono-display-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '280ms',
+        'spring-snap': '400ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'spring-snap': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'spring-snap': 'cubic-bezier(0.23, 1, 0.32, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@600&amp;family=Recursive:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .cubes-bg { position: fixed; inset: 0; z-index: 0; pointer-events: auto; opacity: 0.6; }
+    .cubes-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+    .reflective-card { position: relative; box-sizing: border-box; width: 100%; height: 220px; perspective: 900px; touch-action: pan-y; user-select: none; }
+    .reflective-card__body { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 20px; background: #1d1c22; box-shadow: 0 22px 44px -20px rgba(0, 0, 0, 0.8), 0 6px 16px -8px rgba(0, 0, 0, 0.5); transform: rotateX(var(--rc-rotate-x, 0deg)) rotateY(var(--rc-rotate-y, 0deg)); isolation: isolate; will-change: transform; }
+    .reflective-card__canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+    .reflective-card__content { position: relative; z-index: 1; display: flex; height: 100%; flex-direction: column; padding: 20px; color: #E5E2DD; }
+    .reflective-card__rim { position: absolute; inset: 0; z-index: 2; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.14); pointer-events: none; }
+    .sling-button { --sl-size: 48px; --sl-svg: 78px; --sl-pad: #FFB77D; --sl-icon: #4D2600; --sl-accent: #D97706; --sl-well: #20201D; --sl-band: #A38C7C; --sl-stroke: 2.5px; --sl-dot: 7px; position: relative; display: inline-block; width: var(--sl-size); height: var(--sl-size); flex: none; }
+    .sling-button__fx { position: absolute; top: 50%; left: 50%; width: var(--sl-svg); height: var(--sl-svg); margin: calc(var(--sl-svg) / -2) 0 0 calc(var(--sl-svg) / -2); overflow: visible; pointer-events: none; }
+    .sling-button__well { fill: var(--sl-well); }
+    .sling-button__band { fill: none; stroke: var(--sl-band); stroke-width: var(--sl-stroke); stroke-linecap: round; }
+    .sling-button__band--hot { stroke: var(--sl-accent); }
+    .sling-button__arc { fill: none; stroke: var(--sl-accent); stroke-width: var(--sl-stroke); }
+    .sling-button__move { position: absolute; inset: 0; }
+    .sling-button__pad { position: relative; display: block; width: 100%; height: 100%; border: 0; border-radius: 50%; background: none; cursor: grab; outline: none; touch-action: none; }
+    .sling-button__face { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; background: var(--sl-pad); color: var(--sl-icon); box-shadow: 0 4px 14px -2px rgba(217, 119, 6, 0.35); transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+    .sling-button__pad:hover .sling-button__face { transform: scale(1.04); }
+    .hold-button { --hb-radius: 9999px; --hb-bg: #20201D; --hb-fill: #C25934; --hb-text: #E5E2DD; --hb-fill-text: #FFFFFF; --hb-p: 0; position: relative; display: inline-grid; place-items: center; isolation: isolate; height: 42px; padding: 0 20px; border: 1px solid #353532; border-radius: var(--hb-radius); background: var(--hb-bg); color: var(--hb-text); font-weight: 600; font-size: 13px; cursor: pointer; overflow: hidden; user-select: none; touch-action: manipulation; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+    .hold-button[data-phase='holding'] { transform: scale(0.97); }
+    .hold-button__label { position: relative; z-index: 2; display: grid; place-items: center; }
+    .hold-button__label > span { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: opacity 200ms ease; }
+    .hold-button__done { opacity: 0; }
+    .hold-button[data-phase='done'] .hold-button__idle { opacity: 0; }
+    .hold-button[data-phase='done'] .hold-button__done { opacity: 1; }
+    .hold-button__clip { position: absolute; inset: 0; z-index: 3; clip-path: inset(0 round var(--hb-radius)); pointer-events: none; visibility: hidden; }
+    .hold-button[data-phase='holding'] .hold-button__clip, .hold-button[data-phase='done'] .hold-button__clip { visibility: visible; }
+    .hold-button__fill { position: absolute; inset: 0; display: grid; place-items: center; background: var(--hb-fill); color: var(--hb-fill-text); clip-path: inset(0 calc((1 - var(--hb-p)) * 100%) 0 0); }
+    .fuse-button { --fb-ink: #E5E2DD; --fb-bg: #20201D; --fb-fuse: #FFB77D; --fb-radius: 9999px; --fb-h: 34px; position: relative; display: inline-grid; grid-template-columns: minmax(0, 1fr); height: var(--fb-h); border-radius: var(--fb-radius); background: var(--fb-bg); border: 1px solid #353532; color: var(--fb-ink); font-size: 12px; font-weight: 600; overflow: hidden; isolation: isolate; user-select: none; }
+    .fuse-button__face { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px; border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; opacity: 0; visibility: hidden; transition: opacity 180ms ease, visibility 0s linear 180ms; }
+    .fuse-button[data-phase='idle'] .fuse-button__idle,
+    .fuse-button[data-phase='armed'] .fuse-button__undo,
+    .fuse-button[data-phase='settled'] .fuse-button__settled { opacity: 1; visibility: visible; transition-delay: 0s; }
+    .fuse-button__rim { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity 180ms ease; }
+    .fuse-button[data-phase='armed'] .fuse-button__rim { opacity: 1; }
+    .fuse-button__rim rect { x: 1px; y: 1px; width: calc(100% - 2px); height: calc(100% - 2px); rx: 16px; fill: none; stroke: var(--fb-fuse); stroke-width: 2px; stroke-linecap: round; stroke-dasharray: 1; }
+    .slide-commit { --sc-track: #20201D; --sc-ink: #FFB77D; --sc-ok: #15803D; --sc-on-ink: #4D2600; --sc-on-ok: #FFFFFF; position: relative; width: 100%; height: 52px; border-radius: 9999px; border: 1px solid #353532; background: var(--sc-track); overflow: hidden; user-select: none; touch-action: none; }
+    .slide-commit__label { position: absolute; inset: 0; display: grid; place-items: center; color: #B8AEA4; pointer-events: none; }
+    .slide-commit__capsule { position: absolute; top: 4px; left: 4px; width: 42px; height: 42px; border-radius: 9999px; background: var(--sc-ink); color: var(--sc-on-ink); display: flex; align-items: center; justify-content: center; cursor: grab; transition: background-color 200ms ease, width 220ms cubic-bezier(0.23, 1, 0.32, 1); }
+    .slide-commit[data-phase='done'] .slide-commit__capsule { width: calc(100% - 8px); background: var(--sc-ok); color: var(--sc-on-ok); cursor: default; }
+    .slide-commit__handle { display: flex; align-items: center; justify-content: center; }
+    .slide-commit__done-text { display: none; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+    .slide-commit[data-phase='done'] .slide-commit__handle { display: none; }
+    .slide-commit[data-phase='done'] .slide-commit__done-text { display: flex; }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body min-h-screen relative overflow-x-hidden">
+  <div id="cubes-bg" class="cubes-bg" data-face="#131411" data-edge="#2A2A27" data-ripple="#D97706">
+    <canvas class="cubes-canvas" aria-hidden="true"></canvas>
+  </div>
+
+  <div class="relative z-10 min-h-screen flex flex-col">
+    <header class="w-full border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest/90 dark:bg-dark-surface-container-low/90 sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-9 h-9 rounded-md bg-light-on-surface dark:bg-dark-primary text-light-surface dark:text-dark-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md">castle</span>
+          </div>
+          <span class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tracking-tight" data-design-text-token="headline-md">Gambit</span>
+        </div>
+
+        <nav aria-label="Primary navigation" data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal">
+          <div role="tablist" class="inline-flex items-center gap-gutter-xs p-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+            <button role="tab" aria-selected="true" class="px-gutter-md py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-md">
+              <span data-design-text-token="label-md">Arena</span>
+            </button>
+            <button role="tab" aria-selected="false" class="px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md hover:text-dark-on-surface">
+              <span data-design-text-token="label-md">Blueprints</span>
+            </button>
+            <button role="tab" aria-selected="false" class="px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md hover:text-dark-on-surface">
+              <span data-design-text-token="label-md">Rooms</span>
+            </button>
+            <button role="tab" aria-selected="false" class="px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md hover:text-dark-on-surface">
+              <span data-design-text-token="label-md">Review</span>
+            </button>
+            <button role="tab" aria-selected="false" class="px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md hover:text-dark-on-surface">
+              <span data-design-text-token="label-md">Audit</span>
+            </button>
+          </div>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm">
+          <div class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">
+            <span class="w-2 h-2 rounded-full bg-success"></span>
+            <span data-design-text-token="mono-sm">@tony_stark • 96 Honor</span>
+          </div>
+          <div class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm tabular-nums">
+            <span class="material-symbols-outlined text-label-md" aria-hidden="true">lock</span>
+            <span data-design-text-token="mono-sm">Wallet: ₹1,850</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-7xl w-full mx-auto px-gutter-xl py-gutter-xl flex-1 flex flex-col gap-gutter-lg">
+      <section class="flex flex-wrap items-end justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-mono text-mono-sm tabular-nums">
+              <span data-design-text-token="mono-sm">2000 • Extreme</span>
+            </span>
+            <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-md">
+              <span data-design-text-token="label-md">✦ STARK LEVEL (Top 10% Cap: 1/10)</span>
+            </span>
+          </div>
+          <h1 class="font-display text-display-lg text-light-on-surface dark:text-dark-on-surface text-balance" data-design-text-token="display-lg">
+            Distributed Consensus Engine
+          </h1>
+        </div>
+
+        <div class="magnet-wrap" data-padding="80" data-strength="2.5">
+          <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-lg hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">+ New Challenge</span>
+          </button>
+        </div>
+      </section>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+        <div class="col-span-1 lg:col-span-7 flex flex-col gap-gutter-lg">
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-xl flex flex-col items-center gap-gutter-lg">
+            <div class="relative w-72 h-72 flex items-center justify-center">
+              <svg class="w-full h-full -rotate-90" viewBox="0 0 280 280" aria-label="Chronograph timer 26 minutes 40 seconds">
+                <circle cx="140" cy="140" r="126" fill="none" stroke="#353532" stroke-width="2"></circle>
+                <g id="dial-ticks-dark" stroke="#A38C7C" stroke-width="1.25" opacity="0.55"></g>
+                <circle cx="140" cy="140" r="102" fill="none" stroke="#353532" stroke-width="1"></circle>
+                <circle cx="140" cy="140" r="114" fill="none" stroke="#D97706" stroke-width="7" stroke-linecap="round" stroke-dasharray="716.28" stroke-dashoffset="238.5"></circle>
+                <g transform="rotate(270 140 140)">
+                  <circle cx="254" cy="140" r="5" fill="#C25934" stroke="#1C1C19" stroke-width="2"></circle>
+                </g>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-gutter-lg">
+                <span class="font-mono text-mono-display text-light-on-surface dark:text-dark-on-surface tabular-nums tracking-tight" data-design-text-token="mono-display">26:40</span>
+                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase tracking-widest mt-gutter-xs" data-design-text-token="label-sm">TECH &amp; ENGINEERING</span>
+              </div>
+            </div>
+
+            <div class="w-full flex flex-wrap items-center justify-center gap-gutter-md">
+              <div class="magnet-wrap" data-padding="60" data-strength="3">
+                <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-95 transition-transform duration-state-change active:scale-95">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">photo_camera</span>
+                  <span data-design-text-token="label-lg">Checkpoint Check-In</span>
+                </button>
+              </div>
+
+              <div class="flex items-center gap-gutter-sm">
+                <span class="sling-button" data-sling-btn aria-label="Sling Check-In">
+                  <svg class="sling-button__fx" viewBox="-45 -45 90 90" aria-hidden="true">
+                    <circle class="sling-button__well" r="30.5"></circle>
+                  </svg>
+                  <span class="sling-button__move">
+                    <button type="button" class="sling-button__pad" aria-label="Sling Proof">
+                      <span class="sling-button__face">
+                        <span class="material-symbols-outlined text-title-md">arrow_upward</span>
+                      </span>
+                    </button>
+                  </span>
+                </span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Sling Proof</span>
+              </div>
+
+              <button type="button" class="hold-button" data-hold-btn>
+                <span class="hold-button__label">
+                  <span class="hold-button__idle">Hold to Forfeit</span>
+                  <span class="hold-button__done">Forfeited</span>
+                </span>
+                <span class="hold-button__clip" aria-hidden="true">
+                  <span class="hold-button__fill">
+                    <span class="hold-button__label">
+                      <span class="hold-button__idle">Hold to Forfeit</span>
+                      <span class="hold-button__done">Forfeited</span>
+                    </span>
+                  </span>
+                </span>
+              </button>
+            </div>
+
+            <div class="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+                <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="mono-sm">Track 1 Live Camera Proof (EXIF + UTC Locked)</span>
+              </div>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">UTC 08:41:47</span>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+            <header class="flex items-center justify-between">
+              <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Recalibration &amp; Challenge Feed</h2>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">2 Active</span>
+            </header>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md">
+                <div class="flex items-start gap-gutter-sm">
+                  <span class="material-symbols-outlined text-title-md text-burnished-amber mt-0.5" aria-hidden="true">tune</span>
+                  <div>
+                    <p class="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-sm">Mythic Threshold Recalibrated</p>
+                    <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Top 10% ELO floor shifted to 2110. Your 2140 rating holds STARK LEVEL.</p>
+                  </div>
+                </div>
+                <span class="fuse-button" data-fuse-btn data-phase="idle">
+                  <button type="button" class="fuse-button__face fuse-button__idle">Acknowledge</button>
+                  <button type="button" class="fuse-button__face fuse-button__undo">Undo</button>
+                  <span class="fuse-button__face fuse-button__settled">Done</span>
+                  <svg class="fuse-button__rim" aria-hidden="true"><rect pathLength="1"></rect></svg>
+                </span>
+              </div>
+
+              <div class="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md">
+                <div class="flex items-start gap-gutter-sm">
+                  <span class="material-symbols-outlined text-title-md text-terracotta mt-0.5" aria-hidden="true">swords</span>
+                  <div>
+                    <p class="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-sm">Incoming Mythic Title Challenge</p>
+                    <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">@pepper_potts challenged your seat • 24h Raft Consensus Sprint • ₹500</p>
+                  </div>
+                </div>
+                <span class="fuse-button" data-fuse-btn data-phase="idle">
+                  <button type="button" class="fuse-button__face fuse-button__idle">Defer</button>
+                  <button type="button" class="fuse-button__face fuse-button__undo">Undo</button>
+                  <span class="fuse-button__face fuse-button__settled">Deferred</span>
+                  <svg class="fuse-button__rim" aria-hidden="true"><rect pathLength="1"></rect></svg>
+                </span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="col-span-1 lg:col-span-5 flex flex-col gap-gutter-lg">
+          <section class="grid grid-cols-3 gap-gutter-md items-stretch">
+            <div class="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col items-center justify-center">
+              <div class="relative w-28 h-28 flex items-center justify-center">
+                <svg class="w-full h-full -rotate-90" viewBox="0 0 112 112" aria-hidden="true">
+                  <circle cx="56" cy="56" r="46" fill="none" stroke="#353532" stroke-width="5"></circle>
+                  <circle cx="56" cy="56" r="46" fill="none" stroke="#D97706" stroke-width="5" stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="42"></circle>
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center p-gutter-sm text-center">
+                  <span class="font-mono text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="title-md">2140</span>
+                  <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase" data-design-text-token="label-sm">ELO</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col items-center justify-center">
+              <div class="relative w-28 h-28 flex items-center justify-center">
+                <svg class="w-full h-full -rotate-90" viewBox="0 0 112 112" aria-hidden="true">
+                  <circle cx="56" cy="56" r="46" fill="none" stroke="#353532" stroke-width="5"></circle>
+                  <circle cx="56" cy="56" r="46" fill="none" stroke="#15803D" stroke-width="5" stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="12"></circle>
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center p-gutter-sm text-center">
+                  <span class="font-mono text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="title-md">96</span>
+                  <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase" data-design-text-token="label-sm">HONOR</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col items-center justify-center">
+              <div class="relative w-28 h-28 flex items-center justify-center">
+                <svg class="w-full h-full -rotate-90" viewBox="0 0 112 112" aria-hidden="true">
+                  <circle cx="56" cy="56" r="46" fill="none" stroke="#353532" stroke-width="5"></circle>
+                  <circle cx="56" cy="56" r="46" fill="none" stroke="#C25934" stroke-width="5" stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="0"></circle>
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center p-gutter-sm text-center">
+                  <span class="font-mono text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="title-md">100%</span>
+                  <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase" data-design-text-token="label-sm">ACC</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="reflective-card" id="reflective-card-dark" data-theme="dark">
+            <div class="reflective-card__body">
+              <canvas class="reflective-card__canvas" aria-hidden="true"></canvas>
+              <div class="reflective-card__content">
+                <div class="flex items-center justify-between">
+                  <span class="inline-flex items-center gap-1.5 font-label text-label-md" data-design-text-token="label-md">
+                    <span class="material-symbols-outlined text-title-sm">verified</span>
+                    Verified Competitor
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 font-label text-label-sm opacity-80" data-design-text-token="label-sm">
+                    <span class="w-2 h-2 rounded-full bg-success"></span>
+                    STARK LEVEL
+                  </span>
+                </div>
+                <div class="mt-auto">
+                  <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Tony Stark</h3>
+                  <p class="font-body text-body-sm opacity-95" data-design-text-token="body-sm">@tony_stark • Top 10% Mythic Seat 1/10</p>
+                </div>
+                <div class="flex items-end justify-between mt-4 pt-3 border-t border-dark-outline-variant">
+                  <div>
+                    <span class="block font-label text-label-sm opacity-65" data-design-text-token="label-sm">ARENA LICENSE</span>
+                    <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">8901 2345 6789</span>
+                  </div>
+                  <span class="w-10 h-10 rounded-md bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center">
+                    <span class="material-symbols-outlined text-title-md">fingerprint</span>
+                  </span>
+                </div>
+              </div>
+              <span class="reflective-card__rim"></span>
+            </div>
+          </section>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Stake Finalization</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">₹500 escrow • Releases on verified checkpoint</p>
+              </div>
+              <span class="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="mono-md">₹500</span>
+            </div>
+
+            <div class="slide-commit" data-slide-commit data-phase="idle">
+              <span class="slide-commit__label" data-design-text-token="label-md">Slide to lock ₹500 stake</span>
+              <div class="slide-commit__capsule" role="slider" tabindex="0" aria-label="Slide to lock stake" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <span class="slide-commit__handle">
+                  <span class="material-symbols-outlined text-title-md">arrow_forward</span>
+                </span>
+                <span class="slide-commit__done-text">
+                  <span class="material-symbols-outlined text-title-sm">check</span>
+                  Stake Locked
+                </span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+  (function() {
+    const tickGroup = document.getElementById('dial-ticks-dark');
+    if (tickGroup) {
+      for (let i = 0; i < 60; i++) {
+        const angle = (i * 6) * Math.PI / 180;
+        const r1 = i % 5 === 0 ? 120 : 123, r2 = 126;
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', (140 + r1 * Math.cos(angle)).toFixed(2));
+        line.setAttribute('y1', (140 + r1 * Math.sin(angle)).toFixed(2));
+        line.setAttribute('x2', (140 + r2 * Math.cos(angle)).toFixed(2));
+        line.setAttribute('y2', (140 + r2 * Math.sin(angle)).toFixed(2));
+        if (i % 5 === 0) line.setAttribute('stroke-width', '2');
+        tickGroup.appendChild(line);
+      }
+    }
+    const cubesRoot = document.getElementById('cubes-bg');
+    if (cubesRoot) {
+      const canvas = cubesRoot.querySelector('canvas');
+      const gl = canvas && canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true });
+      if (gl) {
+        const VS = `#version 300 es
+        in vec3 aPosition; in vec3 aNormal; in vec2 aUv; in vec2 aCenter; in vec4 aRotation; in vec2 aState;
+        uniform mat4 uProjection; uniform float uSize; out vec3 vNormal; out vec2 vUv; out float vFlash;
+        vec3 turn(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+        void main(){ vec3 local = turn(aRotation, aPosition * uSize * aState.y); vNormal = turn(aRotation, aNormal); vUv = aUv; vFlash = aState.x; gl_Position = uProjection * vec4(vec3(aCenter, 0.0) + local, 1.0); }`;
+        const FS = `#version 300 es
+        precision highp float; in vec3 vNormal; in vec2 vUv; in float vFlash;
+        uniform vec3 uFace; uniform vec3 uEdge; uniform vec3 uRipple; uniform vec3 uLight; uniform float uShading; uniform float uEdgeWidth; out vec4 outColor;
+        void main(){
+          vec2 span = max(fwidth(vUv), vec2(0.00001)); vec2 border = min(vUv, 1.0 - vUv) / span; float dist = min(border.x, border.y);
+          float cover = 1.0 - smoothstep(uEdgeWidth * 0.5 - 0.5, uEdgeWidth * 0.5 + 0.5, dist);
+          vec3 n = normalize(vNormal); cover *= smoothstep(0.06, 0.28, abs(n.z));
+          float side = clamp(1.0 - n.z, 0.0, 1.0); float toward = clamp(0.6 + 0.6 * dot(normalize(n.xy + vec2(0.00001)), normalize(uLight.xy)), 0.0, 1.0);
+          vec3 face = mix(uFace, uEdge, side * mix(0.12, 0.42, toward) * uShading); face = mix(face, uRipple, vFlash * 0.22);
+          vec3 edge = mix(uEdge, uRipple, vFlash); outColor = vec4(mix(face, edge, cover), 1.0);
+        }`;
+        const comp = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
+        const prog = gl.createProgram(); gl.attachShader(prog, comp(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, comp(gl.FRAGMENT_SHADER, FS));
+        ['aPosition','aNormal','aUv','aCenter','aRotation','aState'].forEach((n,i)=>gl.bindAttribLocation(prog,i,n)); gl.linkProgram(prog);
+        const FACES = [[0,0,1,1,0,0,0,1,0],[0,0,-1,-1,0,0,0,1,0],[1,0,0,0,0,-1,0,1,0],[-1,0,0,0,0,1,0,1,0],[0,1,0,1,0,0,0,0,-1],[0,-1,0,1,0,0,0,0,1]];
+        const verts=[], idxs=[]; FACES.forEach(([nx,ny,nz,ux,uy,uz,vx,vy,vz],f)=>{ [[0,0],[1,0],[1,1],[0,1]].forEach(([u,v])=>verts.push(nx*.5+(u-.5)*ux+(v-.5)*vx, ny*.5+(u-.5)*uy+(v-.5)*vy, nz*.5+(u-.5)*uz+(v-.5)*vz, nx,ny,nz, u,v)); const b=f*4; idxs.push(b,b+1,b+2,b,b+2,b+3); });
+        const vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+        const vb=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,vb); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,3,gl.FLOAT,false,32,0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1,3,gl.FLOAT,false,32,12); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2,2,gl.FLOAT,false,32,24);
+        const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idxs),gl.STATIC_DRAW);
+        const instB=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,instB);
+        [[3,2,0],[4,4,8],[5,2,24]].forEach(([l,s,o])=>{ gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l,s,gl.FLOAT,false,32,o); gl.vertexAttribDivisor(l,1); });
+        const hexRgb = h => [parseInt(h.slice(1,3),16)/255, parseInt(h.slice(3,5),16)/255, parseInt(h.slice(5,7),16)/255];
+        const uFace = hexRgb(cubesRoot.dataset.face), uEdge = hexRgb(cubesRoot.dataset.edge), uRipple = hexRgb(cubesRoot.dataset.ripple);
+        const gridSize = 12, count = gridSize * gridSize, rx = new Float32Array(count), ry = new Float32Array(count), wx = new Float32Array(count), wy = new Float32Array(count), glow = new Float32Array(count), instances = new Float32Array(count * 8);
+        let ptr = { x: 0, y: 0, inside: false }, cur = { x: 0, y: 0 }, clk = 0, last = 0;
+        const resize = () => { const dpr = Math.min(window.devicePixelRatio || 1, 2); canvas.width = Math.max(1, Math.round(cubesRoot.clientWidth * dpr)); canvas.height = Math.max(1, Math.round(cubesRoot.clientHeight * dpr)); };
+        resize(); window.addEventListener('resize', resize);
+        window.addEventListener('pointermove', e => { const r = cubesRoot.getBoundingClientRect(); ptr.x = e.clientX - r.left; ptr.y = e.clientY - r.top; ptr.inside = true; }, { passive: true });
+        const frame = now => {
+          const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60; last = now; clk += dt;
+          const w = cubesRoot.clientWidth, h = cubesRoot.clientHeight, scale = Math.min(w, h) / (gridSize + 0.9);
+          let gx = Math.sin(clk * 0.37) * gridSize * 0.35, gy = Math.sin(clk * 0.53 + 1.2) * gridSize * 0.35;
+          if (ptr.inside) { gx = (ptr.x - w / 2) / scale; gy = (h / 2 - ptr.y) / scale; }
+          cur.x += (gx - cur.x) * (1 - Math.exp(-dt * 8)); cur.y += (gy - cur.y) * (1 - Math.exp(-dt * 8));
+          const center = (gridSize - 1) / 2;
+          for (let i = 0; i < count; i++) {
+            const cx = (i % gridSize) - center, cy = center - Math.floor(i / gridSize), dx = cx - cur.x, dy = cy - cur.y, d = Math.hypot(dx, dy), t = d / 3.2;
+            const falloff = t < 1 ? (1 - t * t) * (1 - t * t) : 0, tilt = (32 * Math.PI / 180) * falloff * (d / Math.hypot(d, 0.8));
+            const tx = d > 0.001 ? (dy / d) * tilt : 0, ty = d > 0.001 ? (-dx / d) * tilt : 0;
+            wx[i] += (160 * (tx - rx[i]) - 15 * wx[i]) * dt; wy[i] += (160 * (ty - ry[i]) - 15 * wy[i]) * dt; rx[i] += wx[i] * dt; ry[i] += wy[i] * dt;
+            const ang = Math.hypot(rx[i], ry[i]), s = ang > 0.0001 ? Math.sin(ang / 2) / ang : 0, b = i * 8;
+            instances[b] = cx; instances[b+1] = cy; instances[b+2] = rx[i]*s; instances[b+3] = ry[i]*s; instances[b+4] = 0; instances[b+5] = Math.cos(ang / 2); instances[b+6] = glow[i]; instances[b+7] = 1;
+          }
+          gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          gl.useProgram(prog); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, instB); gl.bufferData(gl.ARRAY_BUFFER, instances, gl.DYNAMIC_DRAW);
+          const hw = w / 2 / scale, hh = h / 2 / scale, dep = Math.max(hw, hh) * 4 + 4;
+          gl.uniformMatrix4fv(gl.getUniformLocation(prog,'uProjection'), false, new Float32Array([1/hw,0,0,0,0,1/hh,0,0,0,0,-1/dep,0,0,0,0,1]));
+          gl.uniform1f(gl.getUniformLocation(prog,'uSize'), 0.82); gl.uniform3fv(gl.getUniformLocation(prog,'uFace'), uFace); gl.uniform3fv(gl.getUniformLocation(prog,'uEdge'), uEdge); gl.uniform3fv(gl.getUniformLocation(prog,'uRipple'), uRipple);
+          gl.uniform3f(gl.getUniformLocation(prog,'uLight'), -0.42, 0.55, 0.72); gl.uniform1f(gl.getUniformLocation(prog,'uShading'), 0.55); gl.uniform1f(gl.getUniformLocation(prog,'uEdgeWidth'), 1.2);
+          gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.drawElementsInstanced(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0, count);
+          requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      }
+    }
+    const rc = document.getElementById('reflective-card-dark');
+    if (rc) {
+      const body = rc.querySelector('.reflective-card__body'), canvas = rc.querySelector('.reflective-card__canvas'), gl = canvas && canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true });
+      if (gl) {
+        const VS = `#version 300 es\nin vec2 aPosition;out vec2 vUv;void main(){vUv=aPosition*0.5+0.5;gl_Position=vec4(aPosition,0.0,1.0);}`;
+        const FS = `#version 300 es
+        precision highp float; in vec2 vUv; out vec4 fragColor; uniform vec2 uSize; uniform vec2 uPointer; uniform float uGlare;
+        void main(){
+          vec2 p = (vUv - 0.5) * uSize; float grain = fract(sin(dot(floor(vec2(p.x*0.05, p.y*1.2)), vec2(12.9898,78.233))) * 43758.5453) * 0.03;
+          vec2 toP = (uPointer - p) / 140.0; float glare = exp(-dot(toP, toP) * 1.4) * uGlare;
+          float sweep = exp(-pow((vUv.x * 0.6 + vUv.y * 0.4) - 0.55, 2.0) * 18.0) * 0.14;
+          vec3 col = vec3(0.11, 0.105, 0.10) + vec3(1.0, 0.85, 0.68) * (glare * 0.35 + sweep) + grain;
+          fragColor = vec4(col, 1.0);
+        }`;
+        const c = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
+        const p = gl.createProgram(); gl.attachShader(p, c(gl.VERTEX_SHADER, VS)); gl.attachShader(p, c(gl.FRAGMENT_SHADER, FS));
+        gl.bindAttribLocation(p, 0, 'aPosition'); gl.linkProgram(p);
+        const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+        let px = 0, py = 0, glare = 0.25;
+        const draw = () => { canvas.width = body.offsetWidth; canvas.height = body.offsetHeight; gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(p); gl.uniform2f(gl.getUniformLocation(p,'uSize'), canvas.width, canvas.height); gl.uniform2f(gl.getUniformLocation(p,'uPointer'), px, py); gl.uniform1f(gl.getUniformLocation(p,'uGlare'), glare); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+        draw();
+        rc.addEventListener('pointermove', e => { const r = rc.getBoundingClientRect(); const nx = ((e.clientX - r.left) / r.width) * 2 - 1, ny = ((e.clientY - r.top) / r.height) * 2 - 1; px = nx * r.width * 0.5; py = -ny * r.height * 0.5; glare = 0.7; rc.style.setProperty('--rc-rotate-x', `${(-ny * 8).toFixed(2)}deg`); rc.style.setProperty('--rc-rotate-y', `${(nx * 8).toFixed(2)}deg`); draw(); });
+        rc.addEventListener('pointerleave', () => { glare = 0.25; rc.style.setProperty('--rc-rotate-x', '0deg'); rc.style.setProperty('--rc-rotate-y', '0deg'); draw(); });
+      }
+    }
+    document.querySelectorAll('.magnet-wrap').forEach(wrap => {
+      const pad = Number(wrap.dataset.padding || 80), str = Number(wrap.dataset.strength || 2.5);
+      wrap.style.transition = 'transform 220ms cubic-bezier(0.23, 1, 0.32, 1)';
+      window.addEventListener('pointermove', e => {
+        const r = wrap.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+        wrap.style.transform = Math.hypot(dx, dy) < pad + r.width / 2 ? `translate3d(${(dx / str).toFixed(1)}px, ${(dy / str).toFixed(1)}px, 0)` : 'translate3d(0,0,0)';
+      }, { passive: true });
+    });
+    document.querySelectorAll('[data-sling-btn]').forEach(root => {
+      const pad = root.querySelector('.sling-button__pad'), move = root.querySelector('.sling-button__move'); let drag = null;
+      pad.addEventListener('pointerdown', e => { drag = { sx: e.clientX, sy: e.clientY }; pad.setPointerCapture(e.pointerId); });
+      pad.addEventListener('pointermove', e => { if (!drag) return; move.style.transform = `translate(${Math.max(-48, Math.min(48, e.clientX - drag.sx))}px, ${Math.max(-48, Math.min(48, e.clientY - drag.sy))}px)`; });
+      const end = () => { if (!drag) return; drag = null; move.style.transition = 'transform 320ms cubic-bezier(0.23,1,0.32,1)'; move.style.transform = 'translate(0,0)'; setTimeout(()=>move.style.transition='', 320); };
+      pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
+    });
+    document.querySelectorAll('[data-hold-btn]').forEach(btn => {
+      let raf = 0, start = 0;
+      const run = now => { const p = Math.min(1, (now - start) / 1400); btn.style.setProperty('--hb-p', p.toFixed(3)); if (p < 1) raf = requestAnimationFrame(run); else { btn.dataset.phase = 'done'; setTimeout(() => { btn.dataset.phase = 'idle'; btn.style.setProperty('--hb-p', '0'); }, 1500); } };
+      btn.addEventListener('pointerdown', () => { btn.dataset.phase = 'holding'; start = performance.now(); raf = requestAnimationFrame(run); });
+      const stop = () => { cancelAnimationFrame(raf); if (btn.dataset.phase === 'holding') { btn.dataset.phase = 'idle'; btn.style.setProperty('--hb-p', '0'); } };
+      btn.addEventListener('pointerup', stop); btn.addEventListener('pointerleave', stop);
+    });
+    document.querySelectorAll('[data-fuse-btn]').forEach(root => {
+      const idle = root.querySelector('.fuse-button__idle'), undo = root.querySelector('.fuse-button__undo'), rim = root.querySelector('.fuse-button__rim rect'); let anim = null;
+      idle.addEventListener('click', () => { root.dataset.phase = 'armed'; anim = rim.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: -1 }], { duration: 3500, easing: 'linear', fill: 'forwards' }); anim.onfinish = () => { root.dataset.phase = 'settled'; }; });
+      undo.addEventListener('click', () => { anim?.cancel(); root.dataset.phase = 'idle'; });
+    });
+    document.querySelectorAll('[data-slide-commit]').forEach(root => {
+      const cap = root.querySelector('.slide-commit__capsule'); let startX = 0, dragging = false;
+      cap.addEventListener('pointerdown', e => { if (root.dataset.phase === 'done') return; dragging = true; startX = e.clientX; cap.setPointerCapture(e.pointerId); });
+      cap.addEventListener('pointermove', e => { if (!dragging) return; const max = root.clientWidth - 52, dx = Math.max(0, Math.min(max, e.clientX - startX)); cap.style.transform = `translateX(${dx}px)`; if (dx >= max * 0.85) { dragging = false; cap.style.transform = 'translateX(0)'; root.dataset.phase = 'done'; } });
+      const reset = () => { if (!dragging) return; dragging = false; cap.style.transform = 'translateX(0)'; };
+      cap.addEventListener('pointerup', reset); cap.addEventListener('pointercancel', reset);
+      cap.addEventListener('click', () => { if (root.dataset.phase === 'idle') root.dataset.phase = 'done'; });
+    });
+  })();
+  </script>
+
+
+</body></html>

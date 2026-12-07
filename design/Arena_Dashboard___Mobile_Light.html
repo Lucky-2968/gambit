@@ -1,0 +1,450 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gambit — Arena Dashboard (Mobile Light)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="18dcdee574381c93===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'burnished-amber': '#D97706',
+        'terracotta': '#C25934',
+        'warm-alabaster': '#FAF7F2',
+        'warm-sand': '#E5DDD0',
+        'charcoal-espresso': '#1C1917',
+        'warm-taupe': '#6E645A',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'light-primary': '#8D4B00',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#FFEDE3',
+        'light-on-primary-container': '#2F1500',
+        'light-secondary': '#A0401D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFDBD0',
+        'light-on-secondary-container': '#390C00',
+        'light-background': '#FAF7F2',
+        'light-on-background': '#1C1917',
+        'light-surface': '#FAF7F2',
+        'light-on-surface': '#1C1917',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F6F3EE',
+        'light-surface-container': '#F0EDE9',
+        'light-surface-container-high': '#EBE8E3',
+        'light-on-surface-variant': '#6E645A',
+        'light-outline': '#887364',
+        'light-outline-variant': '#E5DDD0',
+        'dark-primary': '#FFB77D',
+        'dark-on-primary': '#4D2600',
+        'dark-primary-container': '#6E3900',
+        'dark-on-primary-container': '#FFEDE3',
+        'dark-secondary': '#FFB59D',
+        'dark-on-secondary': '#5D1900',
+        'dark-secondary-container': '#802906',
+        'dark-on-secondary-container': '#FFDBD0',
+        'dark-background': '#131411',
+        'dark-on-background': '#E5E2DD',
+        'dark-surface': '#131411',
+        'dark-on-surface': '#E5E2DD',
+        'dark-surface-container-lowest': '#0E0E0C',
+        'dark-surface-container-low': '#1C1C19',
+        'dark-surface-container': '#20201D',
+        'dark-surface-container-high': '#2A2A27',
+        'dark-on-surface-variant': '#B8AEA4',
+        'dark-outline': '#A38C7C',
+        'dark-outline-variant': '#353532',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Crimson Pro"', 'sans-serif'],
+        'headline': ['"Crimson Pro"', 'sans-serif'],
+        'title': ['"Recursive"', 'sans-serif'],
+        'body': ['"Recursive"', 'sans-serif'],
+        'label': ['"Recursive"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-display': ['48px', { lineHeight: '52px', letterSpacing: '-1px', fontWeight: '600' }],
+        'mono-display-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '280ms',
+        'spring-snap': '400ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'spring-snap': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'spring-snap': 'cubic-bezier(0.23, 1, 0.32, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@600&amp;family=Recursive:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .cubes-bg { position: fixed; inset: 0; z-index: 0; pointer-events: auto; opacity: 0.45; }
+    .cubes-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+    .reflective-card { position: relative; width: 100%; height: 184px; perspective: 900px; user-select: none; }
+    .reflective-card__body { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 16px; background: #e7e7ea; box-shadow: 0 16px 32px -18px rgba(24, 24, 27, 0.22); isolation: isolate; }
+    .reflective-card__canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+    .reflective-card__content { position: relative; z-index: 1; display: flex; height: 100%; flex-direction: column; padding: 16px; color: #1C1917; }
+    .reflective-card__rim { position: absolute; inset: 0; z-index: 2; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(28, 25, 23, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.85); pointer-events: none; }
+    .sling-button { --sl-size: 44px; --sl-svg: 70px; --sl-pad: #D97706; --sl-icon: #FFFFFF; --sl-well: #F0EDE9; position: relative; display: inline-block; width: var(--sl-size); height: var(--sl-size); flex: none; }
+    .sling-button__fx { position: absolute; top: 50%; left: 50%; width: var(--sl-svg); height: var(--sl-svg); margin: calc(var(--sl-svg) / -2) 0 0 calc(var(--sl-svg) / -2); pointer-events: none; }
+    .sling-button__well { fill: var(--sl-well); }
+    .sling-button__move { position: absolute; inset: 0; }
+    .sling-button__pad { position: relative; display: block; width: 100%; height: 100%; border: 0; border-radius: 50%; background: none; cursor: grab; touch-action: none; }
+    .sling-button__face { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; background: var(--sl-pad); color: var(--sl-icon); }
+    .hold-button { --hb-radius: 9999px; --hb-bg: #F6F3EE; --hb-fill: #C25934; --hb-text: #1C1917; --hb-fill-text: #FFFFFF; --hb-p: 0; position: relative; display: inline-grid; place-items: center; isolation: isolate; height: 40px; padding: 0 16px; border: 1px solid #E5DDD0; border-radius: var(--hb-radius); background: var(--hb-bg); color: var(--hb-text); font-weight: 600; font-size: 13px; cursor: pointer; overflow: hidden; user-select: none; touch-action: manipulation; }
+    .hold-button__label { position: relative; z-index: 2; display: grid; place-items: center; }
+    .hold-button__label > span { grid-area: 1 / 1; display: inline-flex; align-items: center; white-space: nowrap; }
+    .hold-button__done { opacity: 0; }
+    .hold-button[data-phase='done'] .hold-button__idle { opacity: 0; }
+    .hold-button[data-phase='done'] .hold-button__done { opacity: 1; }
+    .hold-button__clip { position: absolute; inset: 0; z-index: 3; clip-path: inset(0 round var(--hb-radius)); pointer-events: none; }
+    .hold-button__fill { position: absolute; inset: 0; display: grid; place-items: center; background: var(--hb-fill); color: var(--hb-fill-text); clip-path: inset(0 calc((1 - var(--hb-p)) * 100%) 0 0); }
+    .fuse-button { --fb-ink: #1C1917; --fb-bg: #F6F3EE; --fb-fuse: #D97706; --fb-radius: 9999px; --fb-h: 32px; position: relative; display: inline-grid; grid-template-columns: minmax(0, 1fr); height: var(--fb-h); border-radius: var(--fb-radius); background: var(--fb-bg); border: 1px solid #E5DDD0; color: var(--fb-ink); font-size: 12px; font-weight: 600; overflow: hidden; isolation: isolate; }
+    .fuse-button__face { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; padding: 0 12px; border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; opacity: 0; visibility: hidden; }
+    .fuse-button[data-phase='idle'] .fuse-button__idle,
+    .fuse-button[data-phase='armed'] .fuse-button__undo,
+    .fuse-button[data-phase='settled'] .fuse-button__settled { opacity: 1; visibility: visible; }
+    .fuse-button__rim { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; }
+    .fuse-button[data-phase='armed'] .fuse-button__rim { opacity: 1; }
+    .fuse-button__rim rect { x: 1px; y: 1px; width: calc(100% - 2px); height: calc(100% - 2px); rx: 15px; fill: none; stroke: var(--fb-fuse); stroke-width: 2px; stroke-dasharray: 1; }
+    .slide-commit { --sc-track: #F0EDE9; --sc-ink: #1C1917; --sc-ok: #15803D; --sc-on-ink: #FFFFFF; --sc-on-ok: #FFFFFF; position: relative; width: 100%; height: 48px; border-radius: 9999px; border: 1px solid #E5DDD0; background: var(--sc-track); overflow: hidden; touch-action: none; }
+    .slide-commit__label { position: absolute; inset: 0; display: grid; place-items: center; color: #6E645A; pointer-events: none; }
+    .slide-commit__capsule { position: absolute; top: 4px; left: 4px; width: 38px; height: 38px; border-radius: 9999px; background: var(--sc-ink); color: var(--sc-on-ink); display: flex; align-items: center; justify-content: center; cursor: grab; transition: background-color 200ms ease, width 220ms cubic-bezier(0.23, 1, 0.32, 1); }
+    .slide-commit[data-phase='done'] .slide-commit__capsule { width: calc(100% - 8px); background: var(--sc-ok); color: var(--sc-on-ok); }
+    .slide-commit__handle { display: flex; align-items: center; justify-content: center; }
+    .slide-commit__done-text { display: none; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+    .slide-commit[data-phase='done'] .slide-commit__handle { display: none; }
+    .slide-commit[data-phase='done'] .slide-commit__done-text { display: flex; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body min-h-screen relative overflow-x-hidden">
+  <div id="cubes-bg" class="cubes-bg" data-face="#FAF7F2" data-edge="#E5DDD0" data-ripple="#D97706">
+    <canvas class="cubes-canvas" aria-hidden="true"></canvas>
+  </div>
+
+  <div class="relative z-10 min-h-screen flex flex-col">
+    <!-- Top Mobile Navigation Bar -->
+    <header class="w-full border-b border-light-outline-variant bg-light-surface-container-lowest/95 sticky top-0 z-30">
+      <div class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-xs">
+            <div class="w-8 h-8 rounded-md bg-light-on-surface text-light-surface flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-sm">castle</span>
+            </div>
+            <span class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Gambit</span>
+          </div>
+          <div class="flex items-center gap-gutter-xs">
+            <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface tabular-nums" data-design-text-token="mono-sm">@tony_stark • 96</span>
+            <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container border border-light-outline-variant font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">₹1,850</span>
+          </div>
+        </div>
+
+        <!-- Scrollable Pill Nav Tabs -->
+        <nav aria-label="Primary navigation" class="overflow-x-auto pb-1">
+          <div role="tablist" class="inline-flex items-center gap-gutter-xs p-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant">
+            <button role="tab" aria-selected="true" class="px-gutter-sm py-1 rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-md whitespace-nowrap">
+              <span data-design-text-token="label-md">Arena</span>
+            </button>
+            <button role="tab" aria-selected="false" class="px-gutter-sm py-1 rounded-full text-light-on-surface-variant font-label text-label-md whitespace-nowrap">
+              <span data-design-text-token="label-md">Blueprints</span>
+            </button>
+            <button role="tab" aria-selected="false" class="px-gutter-sm py-1 rounded-full text-light-on-surface-variant font-label text-label-md whitespace-nowrap">
+              <span data-design-text-token="label-md">Rooms</span>
+            </button>
+            <button role="tab" aria-selected="false" class="px-gutter-sm py-1 rounded-full text-light-on-surface-variant font-label text-label-md whitespace-nowrap">
+              <span data-design-text-token="label-md">Review</span>
+            </button>
+            <button role="tab" aria-selected="false" class="px-gutter-sm py-1 rounded-full text-light-on-surface-variant font-label text-label-md whitespace-nowrap">
+              <span data-design-text-token="label-md">Audit</span>
+            </button>
+          </div>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Mobile Main Content -->
+    <main class="px-gutter-md py-gutter-md flex-1 flex flex-col gap-gutter-md">
+      <!-- Challenge Header -->
+      <section class="flex flex-col gap-gutter-sm">
+        <div class="flex flex-wrap items-center gap-gutter-xs">
+          <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">2000 • Extreme</span>
+          <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-sm" data-design-text-token="label-sm">✦ STARK LEVEL (Top 10% Cap: 1/10)</span>
+        </div>
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <h1 class="font-display text-display-lg-mobile text-light-on-surface text-balance" data-design-text-token="display-lg-mobile">
+            Distributed Consensus Engine
+          </h1>
+          <button type="button" class="shrink-0 px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-md" data-design-text-token="label-md">
+            + New
+          </button>
+        </div>
+      </section>
+
+      <!-- Centerpiece Chronograph Dial Card -->
+      <article class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md shadow-sm flex flex-col items-center gap-gutter-md">
+        <div class="relative w-56 h-56 flex items-center justify-center">
+          <svg class="w-full h-full -rotate-90" viewBox="0 0 280 280" aria-label="Chronograph timer 26 minutes 40 seconds">
+            <circle cx="140" cy="140" r="126" fill="none" stroke="#E5DDD0" stroke-width="2"></circle>
+            <g id="dial-ticks-mob-light" stroke="#887364" stroke-width="1.25" opacity="0.55"></g>
+            <circle cx="140" cy="140" r="102" fill="none" stroke="#E5DDD0" stroke-width="1"></circle>
+            <circle cx="140" cy="140" r="114" fill="none" stroke="#D97706" stroke-width="7" stroke-linecap="round" stroke-dasharray="716.28" stroke-dashoffset="238.5"></circle>
+            <g transform="rotate(270 140 140)">
+              <circle cx="254" cy="140" r="5" fill="#C25934" stroke="#FFFFFF" stroke-width="2"></circle>
+            </g>
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-gutter-md">
+            <span class="font-mono text-mono-display-mobile text-light-on-surface tabular-nums" data-design-text-token="mono-display-mobile">26:40</span>
+            <span class="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider mt-1" data-design-text-token="label-sm">TECH &amp; ENGINEERING</span>
+          </div>
+        </div>
+
+        <div class="w-full flex items-center justify-center gap-gutter-sm">
+          <button type="button" class="flex-1 inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-light-primary text-light-on-primary font-label text-label-md" data-design-text-token="label-md">
+            <span class="material-symbols-outlined text-title-sm" aria-hidden="true">photo_camera</span>
+            Checkpoint Check-In
+          </button>
+          <span class="sling-button" data-sling-btn aria-label="Sling Proof">
+            <svg class="sling-button__fx" viewBox="-40 -40 80 80" aria-hidden="true"><circle class="sling-button__well" r="28"></circle></svg>
+            <span class="sling-button__move">
+              <button type="button" class="sling-button__pad" aria-label="Sling Proof"><span class="sling-button__face"><span class="material-symbols-outlined text-title-sm">arrow_upward</span></span></button>
+            </span>
+          </span>
+        </div>
+
+        <div class="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs flex items-center justify-between gap-gutter-xs">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-success shrink-0"></span>
+            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">Track 1 Live Proof (EXIF + UTC)</span>
+          </div>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">08:41</span>
+        </div>
+      </article>
+
+      <!-- Compact Metric Gauges Row -->
+      <section class="grid grid-cols-3 gap-gutter-sm items-stretch">
+        <div class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-sm shadow-sm flex flex-col items-center justify-center">
+          <div class="relative w-24 h-24 flex items-center justify-center">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 96 96" aria-hidden="true">
+              <circle cx="48" cy="48" r="40" fill="none" stroke="#E5DDD0" stroke-width="4"></circle>
+              <circle cx="48" cy="48" r="40" fill="none" stroke="#D97706" stroke-width="4" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="36"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center p-2 text-center">
+              <span class="font-mono text-title-sm text-light-on-surface tabular-nums" data-design-text-token="title-sm">2140</span>
+              <span class="font-label text-label-sm text-light-on-surface-variant uppercase" data-design-text-token="label-sm">ELO</span>
+            </div>
+          </div>
+        </div>
+        <div class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-sm shadow-sm flex flex-col items-center justify-center">
+          <div class="relative w-24 h-24 flex items-center justify-center">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 96 96" aria-hidden="true">
+              <circle cx="48" cy="48" r="40" fill="none" stroke="#E5DDD0" stroke-width="4"></circle>
+              <circle cx="48" cy="48" r="40" fill="none" stroke="#15803D" stroke-width="4" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="10"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center p-2 text-center">
+              <span class="font-mono text-title-sm text-light-on-surface tabular-nums" data-design-text-token="title-sm">96</span>
+              <span class="font-label text-label-sm text-light-on-surface-variant uppercase" data-design-text-token="label-sm">HONOR</span>
+            </div>
+          </div>
+        </div>
+        <div class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-sm shadow-sm flex flex-col items-center justify-center">
+          <div class="relative w-24 h-24 flex items-center justify-center">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 96 96" aria-hidden="true">
+              <circle cx="48" cy="48" r="40" fill="none" stroke="#E5DDD0" stroke-width="4"></circle>
+              <circle cx="48" cy="48" r="40" fill="none" stroke="#C25934" stroke-width="4" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="0"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center p-2 text-center">
+              <span class="font-mono text-title-sm text-light-on-surface tabular-nums" data-design-text-token="title-sm">100%</span>
+              <span class="font-label text-label-sm text-light-on-surface-variant uppercase" data-design-text-token="label-sm">ACC</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ReflectiveCard User Details -->
+      <section class="reflective-card" id="reflective-card-mob-light">
+        <div class="reflective-card__body">
+          <canvas class="reflective-card__canvas" aria-hidden="true"></canvas>
+          <div class="reflective-card__content">
+            <div class="flex items-center justify-between">
+              <span class="inline-flex items-center gap-1 font-label text-label-md" data-design-text-token="label-md">
+                <span class="material-symbols-outlined text-title-sm">verified</span> Verified
+              </span>
+              <span class="inline-flex items-center gap-1 font-label text-label-sm opacity-80" data-design-text-token="label-sm">
+                <span class="w-2 h-2 rounded-full bg-success"></span> STARK LEVEL
+              </span>
+            </div>
+            <div class="mt-auto">
+              <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Tony Stark</h3>
+              <p class="font-body text-body-sm opacity-75" data-design-text-token="body-sm">@tony_stark • Top 10% Seat 1/10</p>
+            </div>
+            <div class="flex items-end justify-between mt-3 pt-2 border-t border-light-outline-variant/40">
+              <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">ID 8901 2345 6789</span>
+              <span class="material-symbols-outlined text-title-md opacity-75">fingerprint</span>
+            </div>
+          </div>
+          <span class="reflective-card__rim"></span>
+        </div>
+      </section>
+
+      <!-- Stake Finalization (SlideCommit + HoldButton) -->
+      <article class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md shadow-sm flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <h3 class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Stake Finalization</h3>
+          <span class="font-mono text-mono-sm text-light-on-surface tabular-nums" data-design-text-token="mono-sm">₹500</span>
+        </div>
+        <div class="slide-commit" data-slide-commit data-phase="idle">
+          <span class="slide-commit__label" data-design-text-token="label-md">Slide to lock ₹500 stake</span>
+          <div class="slide-commit__capsule" role="slider" tabindex="0" aria-label="Slide to lock stake" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span class="slide-commit__handle"><span class="material-symbols-outlined text-title-sm">arrow_forward</span></span>
+            <span class="slide-commit__done-text"><span class="material-symbols-outlined text-title-sm">check</span> Stake Locked</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- Bottom Feed Card -->
+      <article class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md shadow-sm flex flex-col gap-gutter-sm">
+        <header class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Recalibration &amp; Challenge Feed</h2>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">2</span>
+        </header>
+        <div class="rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-sm flex items-center justify-between gap-gutter-sm">
+          <div>
+            <p class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Mythic Threshold Recalibrated</p>
+            <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Floor shifted to 2110 ELO.</p>
+          </div>
+          <span class="fuse-button" data-fuse-btn data-phase="idle">
+            <button type="button" class="fuse-button__face fuse-button__idle">Ack</button>
+            <button type="button" class="fuse-button__face fuse-button__undo">Undo</button>
+            <span class="fuse-button__face fuse-button__settled">Done</span>
+            <svg class="fuse-button__rim" aria-hidden="true"><rect pathLength="1"></rect></svg>
+          </span>
+        </div>
+        <div class="rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-sm flex items-center justify-between gap-gutter-sm">
+          <div>
+            <p class="font-title text-title-sm text-light-on-surface" data-design-text-token="title-sm">Incoming Title Challenge</p>
+            <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">@pepper_potts • 24h Sprint • ₹500</p>
+          </div>
+          <span class="fuse-button" data-fuse-btn data-phase="idle">
+            <button type="button" class="fuse-button__face fuse-button__idle">Defer</button>
+            <button type="button" class="fuse-button__face fuse-button__undo">Undo</button>
+            <span class="fuse-button__face fuse-button__settled">Saved</span>
+            <svg class="fuse-button__rim" aria-hidden="true"><rect pathLength="1"></rect></svg>
+          </span>
+        </div>
+      </article>
+    </main>
+  </div>
+
+  <script>
+  (function() {
+    const tickGroup = document.getElementById('dial-ticks-mob-light');
+    if (tickGroup) {
+      for (let i = 0; i < 60; i++) {
+        const angle = (i * 6) * Math.PI / 180, r1 = i % 5 === 0 ? 120 : 123, r2 = 126;
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', (140 + r1 * Math.cos(angle)).toFixed(2)); line.setAttribute('y1', (140 + r1 * Math.sin(angle)).toFixed(2));
+        line.setAttribute('x2', (140 + r2 * Math.cos(angle)).toFixed(2)); line.setAttribute('y2', (140 + r2 * Math.sin(angle)).toFixed(2));
+        tickGroup.appendChild(line);
+      }
+    }
+    const cubesRoot = document.getElementById('cubes-bg');
+    if (cubesRoot) {
+      const canvas = cubesRoot.querySelector('canvas'), gl = canvas && canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true });
+      if (gl) {
+        const VS = `#version 300 es\nin vec3 aPosition;in vec3 aNormal;in vec2 aUv;in vec2 aCenter;in vec4 aRotation;in vec2 aState;uniform mat4 uProjection;uniform float uSize;out vec3 vNormal;out vec2 vUv;vec3 turn(vec4 q,vec3 v){return v+2.0*cross(q.xyz,cross(q.xyz,v)+q.w*v);}void main(){vec3 l=turn(aRotation,aPosition*uSize*aState.y);vNormal=turn(aRotation,aNormal);vUv=aUv;gl_Position=uProjection*vec4(vec3(aCenter,0.0)+l,1.0);}`;
+        const FS = `#version 300 es\nprecision highp float;in vec3 vNormal;in vec2 vUv;uniform vec3 uFace;uniform vec3 uEdge;out vec4 outColor;void main(){vec2 span=max(fwidth(vUv),vec2(0.00001));vec2 border=min(vUv,1.0-vUv)/span;float cover=1.0-smoothstep(0.1,1.1,min(border.x,border.y));outColor=vec4(mix(uFace,uEdge,cover),1.0);}`;
+        const c=(t,s)=>{const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);return sh;};
+        const p=gl.createProgram();gl.attachShader(p,c(gl.VERTEX_SHADER,VS));gl.attachShader(p,c(gl.FRAGMENT_SHADER,FS));
+        ['aPosition','aNormal','aUv','aCenter','aRotation','aState'].forEach((n,i)=>gl.bindAttribLocation(p,i,n));gl.linkProgram(p);
+        const FACES=[[0,0,1,1,0,0,0,1,0],[0,0,-1,-1,0,0,0,1,0],[1,0,0,0,0,-1,0,1,0],[-1,0,0,0,0,1,0,1,0],[0,1,0,1,0,0,0,0,-1],[0,-1,0,1,0,0,0,0,1]];
+        const verts=[],idxs=[];FACES.forEach(([nx,ny,nz,ux,uy,uz,vx,vy,vz],f)=>{[[0,0],[1,0],[1,1],[0,1]].forEach(([u,v])=>verts.push(nx*.5+(u-.5)*ux+(v-.5)*vx,ny*.5+(u-.5)*uy+(v-.5)*vy,nz*.5+(u-.5)*uz+(v-.5)*vz,nx,ny,nz,u,v));const b=f*4;idxs.push(b,b+1,b+2,b,b+2,b+3);});
+        const vao=gl.createVertexArray();gl.bindVertexArray(vao);const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,32,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,32,12);gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,2,gl.FLOAT,false,32,24);
+        const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idxs),gl.STATIC_DRAW);
+        const instB=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,instB);[[3,2,0],[4,4,8],[5,2,24]].forEach(([l,s,o])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,s,gl.FLOAT,false,32,o);gl.vertexAttribDivisor(l,1);});
+        const hexRgb=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255];
+        const uFace=hexRgb(cubesRoot.dataset.face),uEdge=hexRgb(cubesRoot.dataset.edge);
+        const gs=8,cnt=gs*gs,inst=new Float32Array(cnt*8);
+        for(let i=0;i<cnt;i++){const b=i*8;inst[b]=(i%gs)-(gs-1)/2;inst[b+1]=(gs-1)/2-Math.floor(i/gs);inst[b+5]=1;inst[b+7]=1;}
+        canvas.width=cubesRoot.clientWidth;canvas.height=cubesRoot.clientHeight;
+        gl.viewport(0,0,canvas.width,canvas.height);gl.useProgram(p);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,instB);gl.bufferData(gl.ARRAY_BUFFER,inst,gl.STATIC_DRAW);
+        const scale=Math.min(canvas.width,canvas.height)/(gs+0.9),hw=canvas.width/2/scale,hh=canvas.height/2/scale,dep=Math.max(hw,hh)*4+4;
+        gl.uniformMatrix4fv(gl.getUniformLocation(p,'uProjection'),false,new Float32Array([1/hw,0,0,0,0,1/hh,0,0,0,0,-1/dep,0,0,0,0,1]));
+        gl.uniform1f(gl.getUniformLocation(p,'uSize'),0.82);gl.uniform3fv(gl.getUniformLocation(p,'uFace'),uFace);gl.uniform3fv(gl.getUniformLocation(p,'uEdge'),uEdge);
+        gl.drawElementsInstanced(gl.TRIANGLES,36,gl.UNSIGNED_SHORT,0,cnt);
+      }
+    }
+    const rc = document.getElementById('reflective-card-mob-light');
+    if (rc) {
+      const body = rc.querySelector('.reflective-card__body'), canvas = rc.querySelector('.reflective-card__canvas'), gl = canvas && canvas.getContext('webgl2');
+      if (gl) {
+        const VS=`#version 300 es\nin vec2 aPosition;out vec2 vUv;void main(){vUv=aPosition*0.5+0.5;gl_Position=vec4(aPosition,0.0,1.0);}`;
+        const FS=`#version 300 es\nprecision highp float;in vec2 vUv;out vec4 fragColor;void main(){float sweep=exp(-pow((vUv.x*0.6+vUv.y*0.4)-0.55,2.0)*18.0)*0.18;fragColor=vec4(vec3(0.92,0.90,0.87)+vec3(1.0,0.95,0.88)*sweep,1.0);}`;
+        const c=(t,s)=>{const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);return sh;};
+        const p=gl.createProgram();gl.attachShader(p,c(gl.VERTEX_SHADER,VS));gl.attachShader(p,c(gl.FRAGMENT_SHADER,FS));gl.bindAttribLocation(p,0,'aPosition');gl.linkProgram(p);
+        const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+        canvas.width=body.offsetWidth;canvas.height=body.offsetHeight;gl.viewport(0,0,canvas.width,canvas.height);gl.useProgram(p);gl.drawArrays(gl.TRIANGLES,0,3);
+      }
+    }
+    document.querySelectorAll('[data-fuse-btn]').forEach(root => {
+      const idle = root.querySelector('.fuse-button__idle'), undo = root.querySelector('.fuse-button__undo'), rim = root.querySelector('.fuse-button__rim rect'); let anim = null;
+      idle.addEventListener('click', () => { root.dataset.phase = 'armed'; anim = rim.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: -1 }], { duration: 3500, easing: 'linear', fill: 'forwards' }); anim.onfinish = () => { root.dataset.phase = 'settled'; }; });
+      undo.addEventListener('click', () => { anim?.cancel(); root.dataset.phase = 'idle'; });
+    });
+    document.querySelectorAll('[data-slide-commit]').forEach(root => {
+      const cap = root.querySelector('.slide-commit__capsule');
+      cap.addEventListener('click', () => { root.dataset.phase = root.dataset.phase === 'done' ? 'idle' : 'done'; });
+    });
+  })();
+  </script>
+
+
+</body></html>

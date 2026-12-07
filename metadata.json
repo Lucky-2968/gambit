@@ -1,0 +1,6 @@
+{
+  "name": "Gambit — Arena Dashboard",
+  "description": "High-stakes competitive focus arena with live chronograph dial, EXIF proof verification, WebGL2 metallic competitor license, and escrow stake commitment.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

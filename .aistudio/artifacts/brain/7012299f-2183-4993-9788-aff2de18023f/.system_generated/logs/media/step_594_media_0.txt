@@ -1,0 +1,2179 @@
+<!-- Gambit Landing — Mobile -->
+<!DOCTYPE html><html lang="en" data-mode="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gambit — Competitive Accountability (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'burnished-amber': '#D97706',
+        'terracotta': '#C25934',
+        'warm-alabaster': '#FAF7F2',
+        'warm-sand': '#E5DDD0',
+        'charcoal-espresso': '#1C1917',
+        'warm-taupe': '#6E645A',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'light-primary': '#8D4B00',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#FFEDE3',
+        'light-on-primary-container': '#2F1500',
+        'light-secondary': '#A0401D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFDBD0',
+        'light-on-secondary-container': '#390C00',
+        'light-background': '#FAF7F2',
+        'light-on-background': '#1C1917',
+        'light-surface': '#FAF7F2',
+        'light-on-surface': '#1C1917',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F6F3EE',
+        'light-surface-container': '#F0EDE9',
+        'light-surface-container-high': '#EBE8E3',
+        'light-on-surface-variant': '#6E645A',
+        'light-outline': '#887364',
+        'light-outline-variant': '#E5DDD0',
+        'dark-primary': '#FFB77D',
+        'dark-on-primary': '#4D2600',
+        'dark-primary-container': '#6E3900',
+        'dark-on-primary-container': '#FFEDE3',
+        'dark-secondary': '#FFB59D',
+        'dark-on-secondary': '#5D1900',
+        'dark-secondary-container': '#802906',
+        'dark-on-secondary-container': '#FFDBD0',
+        'dark-background': '#131411',
+        'dark-on-background': '#E5E2DD',
+        'dark-surface': '#131411',
+        'dark-on-surface': '#E5E2DD',
+        'dark-surface-container-lowest': '#0E0E0C',
+        'dark-surface-container-low': '#1C1C19',
+        'dark-surface-container': '#20201D',
+        'dark-surface-container-high': '#2A2A27',
+        'dark-on-surface-variant': '#B8AEA4',
+        'dark-outline': '#A38C7C',
+        'dark-outline-variant': '#353532',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Crimson Pro"', 'sans-serif'],
+        'headline': ['"Crimson Pro"', 'sans-serif'],
+        'title': ['"Recursive"', 'sans-serif'],
+        'body': ['"Recursive"', 'sans-serif'],
+        'label': ['"Recursive"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-display': ['48px', { lineHeight: '52px', letterSpacing: '-1px', fontWeight: '600' }],
+        'mono-display-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '280ms',
+        'spring-snap': '400ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'spring-snap': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'spring-snap': 'cubic-bezier(0.23, 1, 0.32, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,500;0,600;1,500&amp;family=Recursive:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    :root[data-mode="dark"] {
+      --bg-canvas: #090A0F; --bg-surface: #11131C; --bg-surface-2: #171A26; --bg-glass: rgba(17, 19, 28, 0.86);
+      --border-hairline: rgba(229, 193, 123, 0.2); --border-subtle: rgba(255, 255, 255, 0.08);
+      --text-primary: #F4F1EA; --text-secondary: #9CA3B8; --accent-gold: #E5C17B; --btn-primary-bg: #E5C17B; --btn-primary-ink: #090A0F;
+    }
+    :root[data-mode="light"] {
+      --bg-canvas: #FAF7F2; --bg-surface: #FFFFFF; --bg-surface-2: #F3EFE7; --bg-glass: rgba(255, 255, 255, 0.9);
+      --border-hairline: rgba(28, 25, 23, 0.14); --border-subtle: rgba(28, 25, 23, 0.08);
+      --text-primary: #1C1917; --text-secondary: #6E645A; --accent-gold: #B45309; --btn-primary-bg: #1C1917; --btn-primary-ink: #FAF7F2;
+    }
+    body { background-color: var(--bg-canvas); color: var(--text-primary); transition: background-color 260ms ease, color 260ms ease; }
+    .gambit-surface { background-color: var(--bg-surface); border-color: var(--border-subtle); }
+    .gambit-surface-2 { background-color: var(--bg-surface-2); border-color: var(--border-subtle); }
+    .gambit-glass { background-color: var(--bg-glass); backdrop-filter: blur(14px); border-color: var(--border-hairline); }
+    .gambit-btn-primary { background-color: var(--btn-primary-bg); color: var(--btn-primary-ink); }
+    .gambit-muted { color: var(--text-secondary); }
+    .gambit-accent { color: var(--accent-gold); }
+    .gambit-border-gold { border-color: var(--border-hairline); }
+  </style>
+</head>
+<body class="font-body min-h-[884px] overflow-x-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <!-- Mobile Floating Telemetry Header -->
+  <header class="fixed top-3 left-0 right-0 z-50 px-gutter-md">
+    <div class="rounded-full border gambit-glass px-gutter-md py-gutter-xs flex items-center justify-between gap-gutter-xs shadow-lg">
+      <a href="#hero" class="flex items-center gap-1.5 shrink-0">
+        <span class="w-7 h-7 rounded-sm border gambit-border-gold flex items-center justify-center gambit-surface-2">
+          <span class="material-symbols-outlined text-title-sm gambit-accent">castle</span>
+        </span>
+        <span class="font-headline text-title-md" data-design-text-token="title-md">GAMBIT</span>
+      </a>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="theme-toggle" type="button" aria-label="Toggle theme" class="w-8 h-8 rounded-full border gambit-border-gold gambit-surface-2 flex items-center justify-center">
+          <span class="material-symbols-outlined text-label-lg gambit-accent" id="theme-icon">light_mode</span>
+        </button>
+        <a href="/login" class="px-gutter-sm py-1 rounded-full border gambit-border-gold font-label text-label-sm" data-design-text-token="label-sm">Sign In</a>
+        <a href="/register" class="px-gutter-sm py-1 rounded-full gambit-btn-primary font-label text-label-sm" data-design-text-token="label-sm">Register</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex flex-col">
+    <!-- Section I: Hero (Particle Wordmark + Telemetry Header) -->
+    <section id="hero" data-motion="react-bits-particle-text" class="relative min-h-[680px] flex flex-col items-center justify-center px-gutter-md pt-20 pb-gutter-xl overflow-hidden text-center">
+      <canvas id="hero-canvas-mob" class="absolute inset-0 w-full h-full pointer-events-auto z-0" aria-hidden="true"></canvas>
+      <div class="relative z-10 flex flex-col items-center gap-gutter-md pointer-events-none">
+        <div class="inline-flex items-center gap-1.5 px-gutter-sm py-1 rounded-full border gambit-border-gold gambit-glass">
+          <span class="w-2 h-2 rounded-full bg-burnished-amber"></span>
+          <span class="font-mono text-mono-sm gambit-accent uppercase" data-design-text-token="mono-sm">SEASON 01 · DUAL-TRACK</span>
+        </div>
+        <div id="wordmark-slot" role="img" aria-label="GAMBIT interactive particle wordmark" class="w-full h-28 flex items-center justify-center"></div>
+        <p class="font-body text-body-md gambit-muted text-pretty" data-design-text-token="body-md">
+          Competitive accountability engineered like a precision tournament instrument. Lock runs, verify EXIF + UTC proof, and climb ranked Elo ladders.
+        </p>
+        <div class="flex items-center gap-gutter-sm pointer-events-auto">
+          <a href="/register" class="px-gutter-lg py-2.5 rounded-full gambit-btn-primary font-label text-label-md" data-design-text-token="label-md">Register</a>
+          <a href="/login" class="px-gutter-md py-2.5 rounded-full border gambit-border-gold gambit-glass font-label text-label-md" data-design-text-token="label-md">Sign In</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section II: Matrix Glyph Reveal -->
+    <section id="matrix-decode" data-motion="react-matrix-rain-bg" class="relative flex flex-col border-t gambit-border-gold">
+      <div class="px-gutter-md py-gutter-xl flex flex-col gap-gutter-md">
+        <span class="font-mono text-mono-sm gambit-accent uppercase" data-design-text-token="mono-sm">II · MATRIX DECODE</span>
+        <h2 class="font-display text-display-lg-mobile" data-design-text-token="display-lg-mobile">Core Protocol Mechanics</h2>
+
+        <article data-reveal="stagger-up" class="rounded-xl border gambit-surface p-gutter-md flex flex-col gap-gutter-xs">
+          <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">01 // CAPTURE</span>
+          <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Timed Focus Runs &amp; Proof Verification</h3>
+          <p class="font-body text-body-sm gambit-muted" data-design-text-token="body-sm">Stopwatch sprints paired with camera checkpoint EXIF + UTC verification.</p>
+        </article>
+        <article data-reveal="stagger-up" class="rounded-xl border gambit-surface p-gutter-md flex flex-col gap-gutter-xs">
+          <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">02 // HONOR</span>
+          <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Honor Score &amp; Gating</h3>
+          <p class="font-body text-body-sm gambit-muted" data-design-text-token="body-sm">Dynamic trust thresholds gate Mythic brackets and forfeit penalties.</p>
+        </article>
+        <article data-reveal="stagger-up" class="rounded-xl border gambit-surface p-gutter-md flex flex-col gap-gutter-xs">
+          <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">03 // LADDER</span>
+          <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Dual-Track Progression</h3>
+          <p class="font-body text-body-sm gambit-muted" data-design-text-token="body-sm">Track 1 ranked ladder and Track 2 private cohort Elo rooms.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Section III: Staggered Block / Tile Grid -->
+    <section id="grid-assembly" data-reveal="stagger-grid" class="px-gutter-md py-gutter-xl border-t gambit-border-gold flex flex-col gap-gutter-md">
+      <span class="font-mono text-mono-sm gambit-accent uppercase" data-design-text-token="mono-sm">III · GRID ASSEMBLY</span>
+      <h2 class="font-display text-display-lg-mobile" data-design-text-token="display-lg-mobile">Staggered Arena Modules</h2>
+      <div class="grid grid-cols-2 gap-gutter-sm">
+        <div class="rounded-xl border gambit-surface p-gutter-md">
+          <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">01</span>
+          <h3 class="font-title text-title-sm mt-1" data-design-text-token="title-sm">Blueprints</h3>
+          <p class="font-body text-body-sm gambit-muted mt-1" data-design-text-token="body-sm">Calibrated challenge templates.</p>
+        </div>
+        <div class="rounded-xl border gambit-surface p-gutter-md">
+          <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">02</span>
+          <h3 class="font-title text-title-sm mt-1" data-design-text-token="title-sm">Private Elo Rooms</h3>
+          <p class="font-body text-body-sm gambit-muted mt-1" data-design-text-token="body-sm">Isolated cohort Elo ladders.</p>
+        </div>
+        <div class="rounded-xl border gambit-surface p-gutter-md">
+          <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">03</span>
+          <h3 class="font-title text-title-sm mt-1" data-design-text-token="title-sm">Recalibration Feed</h3>
+          <p class="font-body text-body-sm gambit-muted mt-1" data-design-text-token="body-sm">Live bracket &amp; seat alerts.</p>
+        </div>
+        <div class="rounded-xl border gambit-surface p-gutter-md">
+          <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">04</span>
+          <h3 class="font-title text-title-sm mt-1" data-design-text-token="title-sm">Proof Audit</h3>
+          <p class="font-body text-body-sm gambit-muted mt-1" data-design-text-token="body-sm">Immutable EXIF + UTC ledger.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section IV: Atelier Configurator -->
+    <section id="configurator" class="px-gutter-md py-gutter-xl border-t gambit-border-gold flex flex-col gap-gutter-md">
+      <span class="font-mono text-mono-sm gambit-accent uppercase" data-design-text-token="mono-sm">IV · ATELIER</span>
+      <h2 class="font-display text-display-lg-mobile" data-design-text-token="display-lg-mobile">Live Finish Configurator</h2>
+
+      <div id="atelier-card-mob" class="rounded-xl border p-gutter-md flex flex-col gap-gutter-sm" style="background:#11131C; border-color:rgba(229,193,123,0.28); color:#F4F1EA;">
+        <div class="flex items-center justify-between">
+          <span class="font-mono text-mono-sm" id="atelier-badge-mob" style="color:#E5C17B;" data-design-text-token="mono-sm">TRACK 1 · LIVE PREVIEW</span>
+          <span class="font-mono text-mono-md tabular-nums" id="atelier-timer-mob" style="color:#E5C17B;" data-design-text-token="mono-md">25:00</span>
+        </div>
+        <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Active Checkpoint</h3>
+        <p class="font-body text-body-sm opacity-75" data-design-text-token="body-sm">Unassigned Seat • EXIF + UTC Armed</p>
+      </div>
+
+      <div class="flex items-center justify-between">
+        <span class="font-label text-label-sm gambit-muted" data-design-text-token="label-sm">Surface &amp; Accent</span>
+        <button id="atelier-reset-mob" type="button" class="px-gutter-sm py-0.5 rounded-full border gambit-border-gold font-mono text-mono-sm" data-design-text-token="mono-sm">Reset</button>
+      </div>
+      <div class="flex flex-wrap gap-gutter-xs">
+        <button type="button" data-surface="obsidian" class="swatch-surface-m px-gutter-sm py-1 rounded-full border gambit-border-gold gambit-surface font-label text-label-sm">Obsidian Dusk</button>
+        <button type="button" data-surface="stone" class="swatch-surface-m px-gutter-sm py-1 rounded-full border gambit-border-gold gambit-surface font-label text-label-sm">Warm Stone</button>
+        <button type="button" data-surface="rose" class="swatch-surface-m px-gutter-sm py-1 rounded-full border gambit-border-gold gambit-surface font-label text-label-sm">Rose Glass</button>
+      </div>
+      <div class="flex flex-wrap gap-gutter-xs">
+        <button type="button" data-accent="#E5C17B" class="swatch-accent-m px-gutter-sm py-1 rounded-full border gambit-border-gold gambit-surface font-label text-label-sm">Champagne Gold</button>
+        <button type="button" data-accent="#818CF8" class="swatch-accent-m px-gutter-sm py-1 rounded-full border gambit-border-gold gambit-surface font-label text-label-sm">Violet Pulse</button>
+        <button type="button" data-accent="#10B981" class="swatch-accent-m px-gutter-sm py-1 rounded-full border gambit-border-gold gambit-surface font-label text-label-sm">Emerald Lock</button>
+      </div>
+    </section>
+
+    <!-- Section V: Specs & Final CTA -->
+    <section id="specs" class="px-gutter-md py-gutter-xl border-t gambit-border-gold flex flex-col gap-gutter-md">
+      <span class="font-mono text-mono-sm gambit-accent uppercase" data-design-text-token="mono-sm">V · SPECIFICATIONS</span>
+      <h2 class="font-display text-display-lg-mobile" data-design-text-token="display-lg-mobile">System Parameters</h2>
+      <div class="rounded-xl border gambit-surface divide-y divide-white/10">
+        <div class="p-gutter-md flex items-center justify-between"><span class="font-mono text-mono-sm gambit-muted" data-design-text-token="mono-sm">TRACKS</span><span class="font-label text-label-md" data-design-text-token="label-md">Ranked + Private</span></div>
+        <div class="p-gutter-md flex items-center justify-between"><span class="font-mono text-mono-sm gambit-muted" data-design-text-token="mono-sm">PROTOCOL</span><span class="font-label text-label-md" data-design-text-token="label-md">EXIF + UTC Lock</span></div>
+        <div class="p-gutter-md flex items-center justify-between"><span class="font-mono text-mono-sm gambit-muted" data-design-text-token="mono-sm">K-FACTORS</span><span class="font-label text-label-md" data-design-text-token="label-md">16 / 32 / 48</span></div>
+      </div>
+
+      <div class="rounded-xl border gambit-border-gold gambit-surface-2 p-gutter-lg flex flex-col items-center text-center gap-gutter-md">
+        <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Ready to enter the Arena?</h3>
+        <div class="flex items-center gap-gutter-sm w-full">
+          <a href="/register" class="flex-1 py-2.5 rounded-full gambit-btn-primary font-label text-label-md text-center" data-design-text-token="label-md">Create Account</a>
+          <a href="/login" class="flex-1 py-2.5 rounded-full border gambit-border-gold gambit-surface font-label text-label-md text-center" data-design-text-token="label-md">Sign In</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function() {
+    const root = document.documentElement, toggleBtn = document.getElementById('theme-toggle'), themeIcon = document.getElementById('theme-icon');
+    if (toggleBtn) toggleBtn.addEventListener('click', () => { const n = root.getAttribute('data-mode') === 'dark' ? 'light' : 'dark'; root.setAttribute('data-mode', n); themeIcon.textContent = n === 'dark' ? 'light_mode' : 'dark_mode'; });
+    const hc = document.getElementById('hero-canvas-mob');
+    if (hc) {
+      const ctx = hc.getContext('2d');
+      hc.width = hc.clientWidth; hc.height = hc.clientHeight;
+      const off = document.createElement('canvas'); off.width = 300; off.height = 90;
+      const octx = off.getContext('2d'); octx.fillStyle = '#FFF'; octx.font = '700 54px "Crimson Pro", serif'; octx.textAlign = 'center'; octx.textBaseline = 'middle'; octx.fillText('GAMBIT', 150, 45);
+      const slot = document.getElementById('wordmark-slot');
+      const heroSec = document.getElementById('hero');
+      const slotRect = slot.getBoundingClientRect();
+      const secRect = heroSec.getBoundingClientRect();
+      const centerY = (slotRect.top - secRect.top) + slotRect.height / 2;
+      const data = octx.getImageData(0, 0, 300, 90).data, pts = [];
+      for (let y = 0; y < 90; y += 3) for (let x = 0; x < 300; x += 3) if (data[(y * 300 + x) * 4 + 3] > 140) pts.push({ x: (hc.width - 300) / 2 + x, y: centerY - 45 + y, gold: Math.random() > 0.35 });
+      const draw = () => {
+        ctx.clearRect(0, 0, hc.width, hc.height);
+        const isDark = root.getAttribute('data-mode') === 'dark';
+        pts.forEach(p => { ctx.fillStyle = p.gold ? (isDark ? '#E5C17B' : '#B45309') : (isDark ? '#F4F1EA' : '#1C1917'); ctx.fillRect(p.x, p.y, 2, 2); });
+      };
+      draw();
+      toggleBtn?.addEventListener('click', draw);
+    }
+    const card = document.getElementById('atelier-card-mob');
+    const badge = document.getElementById('atelier-badge-mob');
+    const timer = document.getElementById('atelier-timer-mob');
+    const resetBtn = document.getElementById('atelier-reset-mob');
+    const SURFACES = { obsidian: { bg: '#11131C', border: 'rgba(229,193,123,0.28)', ink: '#F4F1EA' }, stone: { bg: '#F3EFE7', border: 'rgba(28,25,23,0.18)', ink: '#1C1917' }, rose: { bg: '#1F1318', border: 'rgba(217,119,87,0.38)', ink: '#F9ECE8' } };
+    document.querySelectorAll('.swatch-surface-m').forEach(b => b.addEventListener('click', () => { const s = SURFACES[b.dataset.surface]; card.style.background = s.bg; card.style.borderColor = s.border; card.style.color = s.ink; }));
+    document.querySelectorAll('.swatch-accent-m').forEach(b => b.addEventListener('click', () => { badge.style.color = b.dataset.accent; timer.style.color = b.dataset.accent; }));
+    if (resetBtn) resetBtn.addEventListener('click', () => { const s = SURFACES.obsidian; card.style.background = s.bg; card.style.borderColor = s.border; card.style.color = s.ink; badge.style.color = '#E5C17B'; timer.style.color = '#E5C17B'; });
+  })();
+  </script>
+
+
+</body></html>
+
+<!-- Gambit Landing — Desktop -->
+<!DOCTYPE html><html lang="en" data-mode="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gambit — Competitive Accountability &amp; Dual-Track Arena</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'burnished-amber': '#D97706',
+        'terracotta': '#C25934',
+        'warm-alabaster': '#FAF7F2',
+        'warm-sand': '#E5DDD0',
+        'charcoal-espresso': '#1C1917',
+        'warm-taupe': '#6E645A',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'light-primary': '#8D4B00',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#FFEDE3',
+        'light-on-primary-container': '#2F1500',
+        'light-secondary': '#A0401D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFDBD0',
+        'light-on-secondary-container': '#390C00',
+        'light-background': '#FAF7F2',
+        'light-on-background': '#1C1917',
+        'light-surface': '#FAF7F2',
+        'light-on-surface': '#1C1917',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F6F3EE',
+        'light-surface-container': '#F0EDE9',
+        'light-surface-container-high': '#EBE8E3',
+        'light-on-surface-variant': '#6E645A',
+        'light-outline': '#887364',
+        'light-outline-variant': '#E5DDD0',
+        'dark-primary': '#FFB77D',
+        'dark-on-primary': '#4D2600',
+        'dark-primary-container': '#6E3900',
+        'dark-on-primary-container': '#FFEDE3',
+        'dark-secondary': '#FFB59D',
+        'dark-on-secondary': '#5D1900',
+        'dark-secondary-container': '#802906',
+        'dark-on-secondary-container': '#FFDBD0',
+        'dark-background': '#131411',
+        'dark-on-background': '#E5E2DD',
+        'dark-surface': '#131411',
+        'dark-on-surface': '#E5E2DD',
+        'dark-surface-container-lowest': '#0E0E0C',
+        'dark-surface-container-low': '#1C1C19',
+        'dark-surface-container': '#20201D',
+        'dark-surface-container-high': '#2A2A27',
+        'dark-on-surface-variant': '#B8AEA4',
+        'dark-outline': '#A38C7C',
+        'dark-outline-variant': '#353532',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Crimson Pro"', 'sans-serif'],
+        'headline': ['"Crimson Pro"', 'sans-serif'],
+        'title': ['"Recursive"', 'sans-serif'],
+        'body': ['"Recursive"', 'sans-serif'],
+        'label': ['"Recursive"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-display': ['48px', { lineHeight: '52px', letterSpacing: '-1px', fontWeight: '600' }],
+        'mono-display-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '280ms',
+        'spring-snap': '400ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'spring-snap': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'spring-snap': 'cubic-bezier(0.23, 1, 0.32, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,500;0,600;1,500&amp;family=Recursive:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    :root[data-mode="dark"] {
+      --bg-canvas: #090A0F;
+      --bg-surface: #11131C;
+      --bg-surface-2: #171A26;
+      --bg-glass: rgba(17, 19, 28, 0.78);
+      --border-hairline: rgba(229, 193, 123, 0.16);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --text-primary: #F4F1EA;
+      --text-secondary: #9CA3B8;
+      --accent-gold: #E5C17B;
+      --accent-rose: #D97757;
+      --accent-violet: #818CF8;
+      --btn-primary-bg: #E5C17B;
+      --btn-primary-ink: #090A0F;
+    }
+    :root[data-mode="light"] {
+      --bg-canvas: #FAF7F2;
+      --bg-surface: #FFFFFF;
+      --bg-surface-2: #F3EFE7;
+      --bg-glass: rgba(255, 255, 255, 0.85);
+      --border-hairline: rgba(28, 25, 23, 0.14);
+      --border-subtle: rgba(28, 25, 23, 0.08);
+      --text-primary: #1C1917;
+      --text-secondary: #6E645A;
+      --accent-gold: #B45309;
+      --accent-rose: #C25934;
+      --accent-violet: #4F46E5;
+      --btn-primary-bg: #1C1917;
+      --btn-primary-ink: #FAF7F2;
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      transition: background-color 280ms ease, color 280ms ease;
+    }
+    .gambit-surface {
+      background-color: var(--bg-surface);
+      border-color: var(--border-subtle);
+      transition: background-color 280ms ease, border-color 280ms ease;
+    }
+    .gambit-surface-2 {
+      background-color: var(--bg-surface-2);
+      border-color: var(--border-subtle);
+      transition: background-color 280ms ease, border-color 280ms ease;
+    }
+    .gambit-glass {
+      background-color: var(--bg-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-color: var(--border-hairline);
+    }
+    .gambit-btn-primary {
+      background-color: var(--btn-primary-bg);
+      color: var(--btn-primary-ink);
+    }
+    .gambit-muted { color: var(--text-secondary); }
+    .gambit-accent { color: var(--accent-gold); }
+    .gambit-border-gold { border-color: var(--border-hairline); }
+
+    /* Staggered Block / Tile Grid */
+    .puzzle-tile {
+      position: relative;
+      transition: transform 280ms cubic-bezier(0.23, 1, 0.32, 1), border-color 220ms ease;
+    }
+    .puzzle-tile:hover {
+      transform: translateY(-4px);
+      border-color: var(--accent-gold);
+    }
+    /* Atelier Preview Stage */
+    .atelier-stage {
+      perspective: 1100px;
+    }
+    .atelier-preview {
+      transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), background-color 260ms ease, border-color 260ms ease, color 260ms ease;
+      transform-style: preserve-3d;
+    }
+    input[type="range"] {
+      background: transparent;
+      accent-color: var(--accent-gold);
+    }
+  </style>
+</head>
+<body class="font-body min-h-[1024px] overflow-x-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- 1. Floating Telemetry Header -->
+  <header class="fixed top-4 left-0 right-0 z-50 px-gutter-lg">
+    <div class="max-w-7xl mx-auto rounded-full border gambit-glass px-gutter-lg py-gutter-sm flex items-center justify-between gap-gutter-md shadow-lg">
+      <!-- Emblem + Wordmark -->
+      <a href="#hero" class="flex items-center gap-gutter-sm shrink-0">
+        <span class="w-8 h-8 rounded-sm border gambit-border-gold flex items-center justify-center gambit-surface-2">
+          <span class="material-symbols-outlined text-title-sm gambit-accent">castle</span>
+        </span>
+        <span class="font-headline text-headline-md tracking-tight" data-design-text-token="headline-md">GAMBIT</span>
+      </a>
+
+      <!-- Roman Chapter Jump Links -->
+      <nav aria-label="Chapter navigation" class="hidden lg:flex items-center gap-gutter-md">
+        <a href="#hero" class="font-mono text-mono-sm gambit-muted hover:text-burnished-amber transition-colors" data-design-text-token="mono-sm">I · Hero</a>
+        <a href="#matrix-decode" class="font-mono text-mono-sm gambit-muted hover:text-burnished-amber transition-colors" data-design-text-token="mono-sm">II · Matrix Decode</a>
+        <a href="#grid-assembly" class="font-mono text-mono-sm gambit-muted hover:text-burnished-amber transition-colors" data-design-text-token="mono-sm">III · Grid Assembly</a>
+        <a href="#configurator" class="font-mono text-mono-sm gambit-muted hover:text-burnished-amber transition-colors" data-design-text-token="mono-sm">IV · Configurator</a>
+        <a href="#specs" class="font-mono text-mono-sm gambit-muted hover:text-burnished-amber transition-colors" data-design-text-token="mono-sm">V · Specs</a>
+      </nav>
+
+      <!-- Theme Toggle + Auth CTAs -->
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <button id="theme-toggle" type="button" aria-label="Toggle dark or light mode" class="w-9 h-9 rounded-full border gambit-border-gold gambit-surface-2 flex items-center justify-center hover:opacity-85 transition-opacity">
+          <span class="material-symbols-outlined text-title-sm gambit-accent" id="theme-icon">light_mode</span>
+        </button>
+        <a href="/login" class="px-gutter-md py-1.5 rounded-full border gambit-border-gold font-label text-label-md hover:opacity-80 transition-opacity" data-design-text-token="label-md">Sign In</a>
+        <a href="/register" class="px-gutter-md py-1.5 rounded-full gambit-btn-primary font-label text-label-md hover:opacity-90 transition-opacity" data-design-text-token="label-md">Register</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex flex-col">
+
+    <!-- 2. Section I — Hero: Particle Wordmark + Telemetry Header -->
+    <section id="hero" data-motion="react-bits-particle-text" class="relative min-h-[1024px] flex flex-col items-center justify-center px-gutter-xl pt-24 pb-gutter-xl overflow-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <!-- Cursor-Reactive Particle Wordmark & Telemetry Trails Canvas -->
+      <canvas id="hero-canvas" class="absolute inset-0 w-full h-full pointer-events-auto z-0" aria-hidden="true"></canvas>
+
+      <div class="relative z-10 max-w-4xl mx-auto w-full flex flex-col items-center text-center gap-gutter-lg pointer-events-none">
+        <div class="inline-flex items-center gap-gutter-sm px-gutter-md py-1.5 rounded-full border gambit-border-gold gambit-glass">
+          <span class="w-2 h-2 rounded-full bg-burnished-amber"></span>
+          <span class="font-mono text-mono-sm gambit-accent tracking-widest uppercase" data-design-text-token="mono-sm">SEASON 01 · DUAL-TRACK ARENA</span>
+        </div>
+
+        <!-- Spacer for Particle Wordmark ("GAMBIT" rendered dynamically on canvas right here) -->
+        <div id="wordmark-slot-desktop" role="img" class="w-full h-44 flex items-center justify-center" aria-label="GAMBIT interactive particle wordmark"></div>
+
+        <p class="font-body text-title-md gambit-muted max-w-2xl text-pretty" data-design-text-token="title-md">
+          Competitive accountability engineered like a precision tournament instrument. Lock your focus run, verify checkpoints with live EXIF + UTC proof, and climb ranked Elo ladders or private rooms.
+        </p>
+
+        <div class="flex flex-wrap items-center justify-center gap-gutter-md pointer-events-auto">
+          <a href="/register" class="inline-flex items-center gap-gutter-sm px-gutter-xl py-3.5 rounded-full gambit-btn-primary font-label text-label-lg shadow-lg hover:scale-105 transition-transform" data-design-text-token="label-lg">
+            <span>Register</span>
+            <span class="material-symbols-outlined text-title-sm" aria-hidden="true">arrow_forward</span>
+          </a>
+          <a href="/login" class="inline-flex items-center gap-gutter-xs px-gutter-lg py-3.5 rounded-full border gambit-border-gold gambit-glass font-label text-label-lg hover:opacity-85 transition-opacity" data-design-text-token="label-lg">
+            <span>Sign In</span>
+          </a>
+        </div>
+
+        <!-- Live Telemetry Strip -->
+        <div class="grid grid-cols-3 gap-gutter-lg pt-gutter-md border-t gambit-border-gold w-full max-w-xl">
+          <div>
+            <span class="block font-mono text-mono-sm gambit-muted" data-design-text-token="mono-sm">VERIFICATION</span>
+            <span class="font-mono text-mono-md gambit-accent" data-design-text-token="mono-md">EXIF + UTC LOCK</span>
+          </div>
+          <div>
+            <span class="block font-mono text-mono-sm gambit-muted" data-design-text-token="mono-sm">PROGRESSION</span>
+            <span class="font-mono text-mono-md" data-design-text-token="mono-md">TRACK 1 &amp; TRACK 2</span>
+          </div>
+          <div>
+            <span class="block font-mono text-mono-sm gambit-muted" data-design-text-token="mono-sm">TELEMETRY</span>
+            <span class="font-mono text-mono-md" data-design-text-token="mono-md">60FPS KINETIC</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Section II — Matrix Glyph Reveal Section -->
+    <section id="matrix-decode" data-motion="react-matrix-rain-bg" class="relative flex flex-col border-t gambit-border-gold">
+      <div class="relative py-section px-gutter-xl overflow-hidden">
+        <canvas id="matrix-canvas" class="absolute inset-0 w-full h-full opacity-25 pointer-events-none" aria-hidden="true"></canvas>
+
+        <div class="relative z-10 max-w-7xl mx-auto flex flex-col gap-gutter-xl">
+          <div class="flex flex-wrap items-end justify-between gap-gutter-md">
+            <div>
+              <span class="font-mono text-mono-sm gambit-accent uppercase tracking-widest" data-design-text-token="mono-sm">II · MATRIX DECODE</span>
+              <h2 class="font-display text-display-lg mt-1" data-design-text-token="display-lg">Core Protocol Mechanics</h2>
+            </div>
+            <p class="font-body text-body-md gambit-muted max-w-md" data-design-text-token="body-md">
+              Every session resolves from raw telemetry into three immutable accountability pillars.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-gutter-lg items-stretch">
+            <!-- Pillar 1 -->
+            <article data-reveal="stagger-up" class="rounded-xl border gambit-surface p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">01 // CAPTURE</span>
+                <span class="material-symbols-outlined text-title-md gambit-accent" aria-hidden="true">photo_camera</span>
+              </div>
+              <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Timed Focus Runs &amp; Proof Verification</h3>
+              <p class="font-body text-body-md gambit-muted" data-design-text-token="body-md">
+                Mechanical stopwatch sprints paired with camera checkpoint verification, EXIF metadata validation, and UTC timestamp locks.
+              </p>
+              <div class="mt-auto pt-gutter-sm border-t gambit-border-gold font-mono text-mono-sm gambit-muted scramble-target" data-motion="text-scramble" data-final="STATUS: EXIF_UTC_VERIFIED" data-design-text-token="mono-sm">
+                STATUS: EXIF_UTC_VERIFIED
+              </div>
+            </article>
+
+            <!-- Pillar 2 -->
+            <article data-reveal="stagger-up" class="rounded-xl border gambit-surface p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">02 // HONOR</span>
+                <span class="material-symbols-outlined text-title-md gambit-accent" aria-hidden="true">shield</span>
+              </div>
+              <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Honor Score &amp; Gating</h3>
+              <p class="font-body text-body-md gambit-muted" data-design-text-token="body-md">
+                Dynamic trust thresholds gate high-tier Mythic brackets. Unverified forfeits trigger immediate Honor decay and escrow penalties.
+              </p>
+              <div class="mt-auto pt-gutter-sm border-t gambit-border-gold font-mono text-mono-sm gambit-muted scramble-target" data-motion="text-scramble" data-final="THRESHOLD: &gt;= 85 HONOR" data-design-text-token="mono-sm">
+                THRESHOLD: &gt;= 85 HONOR
+              </div>
+            </article>
+
+            <!-- Pillar 3 -->
+            <article data-reveal="stagger-up" class="rounded-xl border gambit-surface p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">03 // LADDER</span>
+                <span class="material-symbols-outlined text-title-md gambit-accent" aria-hidden="true">trophy</span>
+              </div>
+              <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Dual-Track Progression</h3>
+              <p class="font-body text-body-md gambit-muted" data-design-text-token="body-md">
+                Compete on Track 1&#39;s global ranked Elo ladder with Top 10% Mythic caps, or host Track 2 private Elo rooms with custom stakes.
+              </p>
+              <div class="mt-auto pt-gutter-sm border-t gambit-border-gold font-mono text-mono-sm gambit-muted scramble-target" data-motion="text-scramble" data-final="MODE: TRACK_1 | TRACK_2" data-design-text-token="mono-sm">
+                MODE: TRACK_1 | TRACK_2
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Section III — Staggered Block / Tile Grid Section -->
+    <section id="grid-assembly" data-reveal="stagger-grid" class="py-section px-gutter-xl border-t gambit-border-gold">
+      <div class="max-w-7xl mx-auto flex flex-col gap-gutter-xl">
+        <div class="flex flex-wrap items-end justify-between gap-gutter-md">
+          <div>
+            <span class="font-mono text-mono-sm gambit-accent uppercase tracking-widest" data-design-text-token="mono-sm">III · GRID ASSEMBLY</span>
+            <h2 class="font-display text-display-lg mt-1" data-design-text-token="display-lg">Staggered Architecture Assembly</h2>
+          </div>
+          <p class="font-body text-body-md gambit-muted max-w-md" data-design-text-token="body-md">
+            Four modular Arena systems snap into alignment row-by-row from blueprint creation to cryptographic proof audit.
+          </p>
+        </div>
+
+        <!-- Staggered Feature Card Grid -->
+        <div class="grid grid-cols-2 gap-gutter-lg items-stretch">
+          <article class="puzzle-tile rounded-xl border gambit-surface p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span class="px-gutter-sm py-1 rounded-full gambit-surface-2 border gambit-border-gold font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">MODULE 01</span>
+              <span class="material-symbols-outlined text-title-md gambit-muted" aria-hidden="true">architecture</span>
+            </div>
+            <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Blueprints</h3>
+            <p class="font-body text-body-md gambit-muted" data-design-text-token="body-md">
+              Structured challenge templates with calibrated hardness ratings, checkpoint intervals, and deterministic win conditions.
+            </p>
+          </article>
+
+          <article class="puzzle-tile rounded-xl border gambit-surface p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span class="px-gutter-sm py-1 rounded-full gambit-surface-2 border gambit-border-gold font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">MODULE 02</span>
+              <span class="material-symbols-outlined text-title-md gambit-muted" aria-hidden="true">meeting_room</span>
+            </div>
+            <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Private Elo Rooms</h3>
+            <p class="font-body text-body-md gambit-muted" data-design-text-token="body-md">
+              Isolated cohort arenas with configurable K-factors, invite-only access keys, and independent season leaderboards.
+            </p>
+          </article>
+
+          <article class="puzzle-tile rounded-xl border gambit-surface p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span class="px-gutter-sm py-1 rounded-full gambit-surface-2 border gambit-border-gold font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">MODULE 03</span>
+              <span class="material-symbols-outlined text-title-md gambit-muted" aria-hidden="true">tune</span>
+            </div>
+            <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Recalibration Feed</h3>
+            <p class="font-body text-body-md gambit-muted" data-design-text-token="body-md">
+              Real-time bracket threshold shifts, Mythic seat defense alerts, and incoming head-to-head sprint challenges.
+            </p>
+          </article>
+
+          <article class="puzzle-tile rounded-xl border gambit-surface p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span class="px-gutter-sm py-1 rounded-full gambit-surface-2 border gambit-border-gold font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">MODULE 04</span>
+              <span class="material-symbols-outlined text-title-md gambit-muted" aria-hidden="true">fact_check</span>
+            </div>
+            <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Proof Audit</h3>
+            <p class="font-body text-body-md gambit-muted" data-design-text-token="body-md">
+              Immutable ledger of submitted camera proofs, peer/arbiter verifications, and escrow settlement receipts.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Section IV — Interactive Stage & Live "Atelier" Configurator -->
+    <section id="configurator" class="py-section px-gutter-xl border-t gambit-border-gold">
+      <div class="max-w-7xl mx-auto grid grid-cols-12 gap-gutter-xl items-center">
+        <!-- Controls Column -->
+        <div class="col-span-5 flex flex-col gap-gutter-lg">
+          <div>
+            <span class="font-mono text-mono-sm gambit-accent uppercase tracking-widest" data-design-text-token="mono-sm">IV · ATELIER CONFIGURATOR</span>
+            <h2 class="font-display text-display-lg mt-1" data-design-text-token="display-lg">Live Finish &amp; Stage Control</h2>
+            <p class="font-body text-body-md gambit-muted mt-gutter-xs" data-design-text-token="body-md">
+              Scrub the stage angle or switch surface and accent finishes to preview your Arena instrument in real time.
+            </p>
+          </div>
+
+          <!-- Angle Scrub Control -->
+          <div class="rounded-xl border gambit-surface p-gutter-md flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <label for="angle-scrub" class="font-label text-label-md" data-design-text-token="label-md">Stage Perspective Angle</label>
+              <div class="flex items-center gap-gutter-sm">
+                <span id="angle-readout" class="font-mono text-mono-sm gambit-accent tabular-nums" data-design-text-token="mono-sm">0°</span>
+                <button id="atelier-reset" type="button" class="px-gutter-sm py-0.5 rounded-full border gambit-border-gold font-mono text-mono-sm hover:opacity-80" data-design-text-token="mono-sm">Reset</button>
+              </div>
+            </div>
+            <input id="angle-scrub" type="range" min="-22" max="22" value="0" class="w-full accent-burnished-amber cursor-pointer">
+          </div>
+
+          <!-- Surface Swatches -->
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md gambit-muted" data-design-text-token="label-md">Surface Finish</span>
+            <div class="flex flex-wrap gap-gutter-sm">
+              <button type="button" data-surface="obsidian" class="swatch-surface px-gutter-md py-gutter-xs rounded-full border gambit-border-gold gambit-surface font-label text-label-md">Obsidian Dusk</button>
+              <button type="button" data-surface="stone" class="swatch-surface px-gutter-md py-gutter-xs rounded-full border gambit-border-gold gambit-surface font-label text-label-md">Warm Stone</button>
+              <button type="button" data-surface="rose" class="swatch-surface px-gutter-md py-gutter-xs rounded-full border gambit-border-gold gambit-surface font-label text-label-md">Rose Glass</button>
+            </div>
+          </div>
+
+          <!-- Accent Swatches -->
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md gambit-muted" data-design-text-token="label-md">Accent Calibration</span>
+            <div class="flex flex-wrap gap-gutter-sm">
+              <button type="button" data-accent="#E5C17B" class="swatch-accent px-gutter-md py-gutter-xs rounded-full border gambit-border-gold gambit-surface font-label text-label-md">Champagne Gold</button>
+              <button type="button" data-accent="#818CF8" class="swatch-accent px-gutter-md py-gutter-xs rounded-full border gambit-border-gold gambit-surface font-label text-label-md">Violet Pulse</button>
+              <button type="button" data-accent="#10B981" class="swatch-accent px-gutter-md py-gutter-xs rounded-full border gambit-border-gold gambit-surface font-label text-label-md">Emerald Lock</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Preview Card Stage -->
+        <div class="col-span-7 atelier-stage flex items-center justify-center">
+          <div id="atelier-card" class="atelier-preview w-full rounded-xl border p-gutter-xl shadow-2xl flex flex-col gap-gutter-lg" style="background:#11131C; border-color:rgba(229,193,123,0.28); color:#F4F1EA;">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-mono-sm uppercase tracking-widest" id="atelier-badge" style="color:#E5C17B;" data-design-text-token="mono-sm">TRACK 1 · RANKED INSTRUMENT</span>
+              <span class="font-mono text-mono-sm opacity-75" data-design-text-token="mono-sm">LIVE PREVIEW</span>
+            </div>
+
+            <div class="flex items-center justify-between gap-gutter-lg">
+              <div>
+                <h3 class="font-headline text-headline-lg" data-design-text-token="headline-lg">Active Checkpoint</h3>
+                <p class="font-body text-body-md opacity-75 mt-1" data-design-text-token="body-md">EXIF + UTC Camera Proof Armed</p>
+              </div>
+              <div class="text-right">
+                <span class="font-mono text-mono-display tabular-nums" id="atelier-timer" style="color:#E5C17B;" data-design-text-token="mono-display">25:00</span>
+                <span class="block font-mono text-mono-sm opacity-70" data-design-text-token="mono-sm">REMAINING</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-gutter-md pt-gutter-md border-t border-white/10">
+              <div>
+                <span class="block font-mono text-mono-sm opacity-65" data-design-text-token="mono-sm">COMPETITOR</span>
+                <span class="font-title text-title-sm" data-design-text-token="title-sm">Unassigned Seat</span>
+              </div>
+              <div>
+                <span class="block font-mono text-mono-sm opacity-65" data-design-text-token="mono-sm">HONOR GATE</span>
+                <span class="font-title text-title-sm" data-design-text-token="title-sm">Verified Tier</span>
+              </div>
+              <div>
+                <span class="block font-mono text-mono-sm opacity-65" data-design-text-token="mono-sm">STAKE VAULT</span>
+                <span class="font-title text-title-sm" data-design-text-token="title-sm">Escrow Ready</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Section V — Editorial Specification Sheet & Final Entry CTA -->
+    <section id="specs" class="py-section px-gutter-xl border-t gambit-border-gold">
+      <div class="max-w-7xl mx-auto flex flex-col gap-gutter-xl">
+        <div>
+          <span class="font-mono text-mono-sm gambit-accent uppercase tracking-widest" data-design-text-token="mono-sm">V · SYSTEM SPECIFICATIONS</span>
+          <h2 class="font-display text-display-lg mt-1" data-design-text-token="display-lg">Architectural Parameters</h2>
+        </div>
+
+        <!-- Tabular Specification Grid -->
+        <div class="rounded-xl border gambit-surface overflow-hidden">
+          <div class="grid grid-cols-3 border-b gambit-border-gold">
+            <div class="p-gutter-lg border-r gambit-border-gold">
+              <span class="block font-mono text-mono-sm gambit-accent mb-1" data-design-text-token="mono-sm">01 · TRACKS</span>
+              <h3 class="font-title text-title-md mb-1" data-design-text-token="title-md">Dual-Track Arena</h3>
+              <p class="font-body text-body-sm gambit-muted" data-design-text-token="body-sm">Track 1 Public Ranked Ladder + Track 2 Private Cohort Rooms.</p>
+            </div>
+            <div class="p-gutter-lg border-r gambit-border-gold">
+              <span class="block font-mono text-mono-sm gambit-accent mb-1" data-design-text-token="mono-sm">02 · VERIFICATION</span>
+              <h3 class="font-title text-title-md mb-1" data-design-text-token="title-md">EXIF + UTC Lock</h3>
+              <p class="font-body text-body-sm gambit-muted" data-design-text-token="body-sm">Live camera capture verified against device timestamp &amp; sensor hash.</p>
+            </div>
+            <div class="p-gutter-lg">
+              <span class="block font-mono text-mono-sm gambit-accent mb-1" data-design-text-token="mono-sm">03 · HONOR</span>
+              <h3 class="font-title text-title-md mb-1" data-design-text-token="title-md">Dynamic Gating</h3>
+              <p class="font-body text-body-sm gambit-muted" data-design-text-token="body-sm">Automated Honor scoring gates Mythic brackets and forfeit penalties.</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-3">
+            <div class="p-gutter-lg border-r gambit-border-gold">
+              <span class="block font-mono text-mono-sm gambit-accent mb-1" data-design-text-token="mono-sm">04 · VAULT</span>
+              <h3 class="font-title text-title-md mb-1" data-design-text-token="title-md">Savings &amp; Stake Vault</h3>
+              <p class="font-body text-body-sm gambit-muted" data-design-text-token="body-sm">Self-betting escrow released strictly upon verified checkpoint completion.</p>
+            </div>
+            <div class="p-gutter-lg border-r gambit-border-gold">
+              <span class="block font-mono text-mono-sm gambit-accent mb-1" data-design-text-token="mono-sm">05 · K-FACTORS</span>
+              <h3 class="font-title text-title-md mb-1" data-design-text-token="title-md">Room K-Factors</h3>
+              <p class="font-body text-body-sm gambit-muted" data-design-text-token="body-sm">Configurable Elo volatility (K=16, K=32, K=48) per private room.</p>
+            </div>
+            <div class="p-gutter-lg">
+              <span class="block font-mono text-mono-sm gambit-accent mb-1" data-design-text-token="mono-sm">06 · ISOLATION</span>
+              <h3 class="font-title text-title-md mb-1" data-design-text-token="title-md">Per-User Isolation</h3>
+              <p class="font-body text-body-sm gambit-muted" data-design-text-token="body-sm">Strict tenant-scoped wallets, proof ledgers, and private room keys.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Final Entry CTA Banner -->
+        <div class="rounded-xl border gambit-border-gold gambit-surface-2 p-gutter-xl flex flex-wrap items-center justify-between gap-gutter-lg">
+          <div>
+            <h2 class="font-display text-display-lg" data-design-text-token="display-lg">Ready to enter the Arena?</h2>
+            <p class="font-body text-body-md gambit-muted mt-1" data-design-text-token="body-md">
+              Initialize your competitor profile, configure your first blueprint, and lock your opening run.
+            </p>
+          </div>
+          <div class="flex items-center gap-gutter-md">
+            <a href="/register" class="px-gutter-xl py-3.5 rounded-full gambit-btn-primary font-label text-label-lg hover:opacity-90 transition-opacity" data-design-text-token="label-lg">Create Account</a>
+            <a href="/login" class="px-gutter-xl py-3.5 rounded-full border gambit-border-gold gambit-surface font-label text-label-lg hover:opacity-85 transition-opacity" data-design-text-token="label-lg">Sign In</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+  (function() {
+    // 1. Dark / Light Theme Toggle
+    const root = document.documentElement;
+    const toggleBtn = document.getElementById('theme-toggle');
+    const themeIcon = document.getElementById('theme-icon');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        const next = root.getAttribute('data-mode') === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-mode', next);
+        themeIcon.textContent = next === 'dark' ? 'light_mode' : 'dark_mode';
+      });
+    }
+
+    // 2. Hero Canvas: Velocity Light-Streak Trails + Interactive Particle Wordmark ("GAMBIT")
+    const heroCanvas = document.getElementById('hero-canvas');
+    if (heroCanvas) {
+      const ctx = heroCanvas.getContext('2d');
+      let w = 0, h = 0, particles = [], streaks = [];
+      const ptr = { x: -9999, y: -9999, active: false };
+
+      const buildWordmark = () => {
+        particles = [];
+        const off = document.createElement('canvas');
+        off.width = Math.min(820, Math.max(320, w * 0.72));
+        off.height = 160;
+        const octx = off.getContext('2d');
+        octx.fillStyle = '#FFFFFF';
+        octx.font = `700 ${Math.round(off.width * 0.16)}px "Crimson Pro", serif`;
+        octx.textAlign = 'center';
+        octx.textBaseline = 'middle';
+        octx.fillText('GAMBIT', off.width / 2, off.height / 2);
+        const data = octx.getImageData(0, 0, off.width, off.height).data;
+        const step = 4;
+        const slot = document.getElementById('wordmark-slot-desktop');
+        const heroSec = document.getElementById('hero');
+        const slotRect = slot.getBoundingClientRect();
+        const secRect = heroSec.getBoundingClientRect();
+        const centerY = (slotRect.top - secRect.top) + slotRect.height / 2;
+        const ox = (w - off.width) / 2;
+        const oy = centerY - off.height / 2;
+        for (let y = 0; y < off.height; y += step) {
+          for (let x = 0; x < off.width; x += step) {
+            if (data[(y * off.width + x) * 4 + 3] > 140) {
+              const tx = ox + x, ty = oy + y;
+              particles.push({
+                x: tx + (Math.random() - 0.5) * 40,
+                y: ty + (Math.random() - 0.5) * 40,
+                tx, ty, vx: 0, vy: 0,
+                gold: Math.random() > 0.35
+              });
+            }
+          }
+        }
+      };
+
+      const resizeHero = () => {
+        w = heroCanvas.width = heroCanvas.clientWidth;
+        h = heroCanvas.height = heroCanvas.clientHeight;
+        buildWordmark();
+        streaks = Array.from({ length: 28 }, () => ({
+          ang: Math.random() * Math.PI * 2,
+          dist: 120 + Math.random() * 520,
+          speed: 2.5 + Math.random() * 3.5,
+          len: 28 + Math.random() * 50
+        }));
+      };
+      resizeHero();
+      window.addEventListener('resize', resizeHero);
+      heroCanvas.addEventListener('pointermove', e => {
+        const r = heroCanvas.getBoundingClientRect();
+        ptr.x = e.clientX - r.left; ptr.y = e.clientY - r.top; ptr.active = true;
+      });
+      heroCanvas.addEventListener('pointerleave', () => { ptr.active = false; });
+
+      const tickHero = () => {
+        ctx.clearRect(0, 0, w, h);
+        const isDark = root.getAttribute('data-mode') === 'dark';
+        const cx = w / 2, cy = h * 0.34;
+        // Converging light-streak projectile trails
+        streaks.forEach(s => {
+          s.dist -= s.speed;
+          if (s.dist < 40) s.dist = 420 + Math.random() * 260;
+          const x1 = cx + Math.cos(s.ang) * s.dist;
+          const y1 = cy + Math.sin(s.ang) * s.dist;
+          const x2 = cx + Math.cos(s.ang) * (s.dist + s.len);
+          const y2 = cy + Math.sin(s.ang) * (s.dist + s.len);
+          ctx.strokeStyle = isDark ? 'rgba(229, 193, 123, 0.22)' : 'rgba(180, 83, 9, 0.16)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        });
+        // Particle Wordmark
+        particles.forEach(p => {
+          if (ptr.active) {
+            const dx = p.x - ptr.x, dy = p.y - ptr.y, d = Math.hypot(dx, dy);
+            if (d < 85 && d > 0.1) {
+              const f = (85 - d) / 85;
+              p.vx += (dx / d) * f * 5.2;
+              p.vy += (dy / d) * f * 5.2;
+            }
+          }
+          p.vx += (p.tx - p.x) * 0.12;
+          p.vy += (p.ty - p.y) * 0.12;
+          p.vx *= 0.8; p.vy *= 0.8;
+          p.x += p.vx; p.y += p.vy;
+          ctx.fillStyle = p.gold ? (isDark ? '#E5C17B' : '#B45309') : (isDark ? '#F4F1EA' : '#1C1917');
+          ctx.fillRect(p.x, p.y, 2.2, 2.2);
+        });
+        requestAnimationFrame(tickHero);
+      };
+      requestAnimationFrame(tickHero);
+    }
+
+    // 3. Matrix Glyph Rain Canvas
+    const matrixCanvas = document.getElementById('matrix-canvas');
+    if (matrixCanvas) {
+      const mctx = matrixCanvas.getContext('2d');
+      let mw = 0, mh = 0, cols = [];
+      const glyphs = '01GAMBITΔΣΩ✦';
+      const resizeM = () => {
+        mw = matrixCanvas.width = matrixCanvas.clientWidth;
+        mh = matrixCanvas.height = matrixCanvas.clientHeight;
+        cols = Array.from({ length: Math.ceil(mw / 22) }, () => Math.random() * mh);
+      };
+      resizeM();
+      window.addEventListener('resize', resizeM);
+      setInterval(() => {
+        const isDark = root.getAttribute('data-mode') === 'dark';
+        mctx.fillStyle = isDark ? 'rgba(9, 10, 15, 0.18)' : 'rgba(250, 247, 242, 0.22)';
+        mctx.fillRect(0, 0, mw, mh);
+        mctx.fillStyle = isDark ? '#818CF8' : '#B45309';
+        mctx.font = '13px "Spline Sans Mono", monospace';
+        cols.forEach((y, i) => {
+          const ch = glyphs[Math.floor(Math.random() * glyphs.length)];
+          mctx.fillText(ch, i * 22, y);
+          cols[i] = y > mh && Math.random() > 0.97 ? 0 : y + 18;
+        });
+      }, 65);
+    }
+
+    // 4. Atelier Live Configurator
+    const angleScrub = document.getElementById('angle-scrub');
+    const angleReadout = document.getElementById('angle-readout');
+    const atelierCard = document.getElementById('atelier-card');
+    const atelierBadge = document.getElementById('atelier-badge');
+    const atelierTimer = document.getElementById('atelier-timer');
+    const atelierReset = document.getElementById('atelier-reset');
+
+    const SURFACES = {
+      obsidian: { bg: '#11131C', border: 'rgba(229,193,123,0.28)', ink: '#F4F1EA' },
+      stone: { bg: '#F3EFE7', border: 'rgba(28,25,23,0.18)', ink: '#1C1917' },
+      rose: { bg: '#1F1318', border: 'rgba(217,119,87,0.38)', ink: '#F9ECE8' }
+    };
+
+    if (angleScrub && atelierCard) {
+      angleScrub.addEventListener('input', () => {
+        const deg = angleScrub.value;
+        angleReadout.textContent = `${deg}°`;
+        atelierCard.style.transform = `rotateY(${deg}deg) rotateX(${Math.round(-deg * 0.25)}deg)`;
+      });
+      document.querySelectorAll('.swatch-surface').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const s = SURFACES[btn.dataset.surface];
+          atelierCard.style.background = s.bg;
+          atelierCard.style.borderColor = s.border;
+          atelierCard.style.color = s.ink;
+        });
+      });
+      document.querySelectorAll('.swatch-accent').forEach(btn => {
+        btn.addEventListener('click', () => {
+          atelierBadge.style.color = btn.dataset.accent;
+          atelierTimer.style.color = btn.dataset.accent;
+        });
+      });
+      atelierReset.addEventListener('click', () => {
+        angleScrub.value = 0;
+        angleReadout.textContent = '0°';
+        atelierCard.style.transform = 'rotateY(0deg) rotateX(0deg)';
+        const s = SURFACES.obsidian;
+        atelierCard.style.background = s.bg;
+        atelierCard.style.borderColor = s.border;
+        atelierCard.style.color = s.ink;
+        atelierBadge.style.color = '#E5C17B';
+        atelierTimer.style.color = '#E5C17B';
+      });
+    }
+  })();
+  </script>
+
+
+</body></html>
+
+<!-- Gambit Landing — Mobile Light -->
+<!DOCTYPE html><html lang="en" data-mode="light"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gambit — Competitive Accountability (Mobile Light)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'burnished-amber': '#D97706',
+        'terracotta': '#C25934',
+        'warm-alabaster': '#FAF7F2',
+        'warm-sand': '#E5DDD0',
+        'charcoal-espresso': '#1C1917',
+        'warm-taupe': '#6E645A',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'light-primary': '#8D4B00',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#FFEDE3',
+        'light-on-primary-container': '#2F1500',
+        'light-secondary': '#A0401D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFDBD0',
+        'light-on-secondary-container': '#390C00',
+        'light-background': '#FAF7F2',
+        'light-on-background': '#1C1917',
+        'light-surface': '#FAF7F2',
+        'light-on-surface': '#1C1917',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F6F3EE',
+        'light-surface-container': '#F0EDE9',
+        'light-surface-container-high': '#EBE8E3',
+        'light-on-surface-variant': '#6E645A',
+        'light-outline': '#887364',
+        'light-outline-variant': '#E5DDD0',
+        'dark-primary': '#FFB77D',
+        'dark-on-primary': '#4D2600',
+        'dark-primary-container': '#6E3900',
+        'dark-on-primary-container': '#FFEDE3',
+        'dark-secondary': '#FFB59D',
+        'dark-on-secondary': '#5D1900',
+        'dark-secondary-container': '#802906',
+        'dark-on-secondary-container': '#FFDBD0',
+        'dark-background': '#131411',
+        'dark-on-background': '#E5E2DD',
+        'dark-surface': '#131411',
+        'dark-on-surface': '#E5E2DD',
+        'dark-surface-container-lowest': '#0E0E0C',
+        'dark-surface-container-low': '#1C1C19',
+        'dark-surface-container': '#20201D',
+        'dark-surface-container-high': '#2A2A27',
+        'dark-on-surface-variant': '#B8AEA4',
+        'dark-outline': '#A38C7C',
+        'dark-outline-variant': '#353532',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Crimson Pro"', 'sans-serif'],
+        'headline': ['"Crimson Pro"', 'sans-serif'],
+        'title': ['"Recursive"', 'sans-serif'],
+        'body': ['"Recursive"', 'sans-serif'],
+        'label': ['"Recursive"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-display': ['48px', { lineHeight: '52px', letterSpacing: '-1px', fontWeight: '600' }],
+        'mono-display-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '280ms',
+        'spring-snap': '400ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'spring-snap': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'spring-snap': 'cubic-bezier(0.23, 1, 0.32, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,500;0,600;1,500&amp;family=Recursive:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    :root[data-mode="dark"] {
+      --bg-canvas: #090A0F; --bg-surface: #11131C; --bg-surface-2: #171A26; --bg-glass: rgba(17, 19, 28, 0.86);
+      --border-hairline: rgba(229, 193, 123, 0.2); --border-subtle: rgba(255, 255, 255, 0.08);
+      --text-primary: #F4F1EA; --text-secondary: #9CA3B8; --accent-gold: #E5C17B; --btn-primary-bg: #E5C17B; --btn-primary-ink: #090A0F;
+    }
+    :root[data-mode="light"] {
+      --bg-canvas: #FAF7F2; --bg-surface: #FFFFFF; --bg-surface-2: #F3EFE7; --bg-glass: rgba(255, 255, 255, 0.9);
+      --border-hairline: rgba(28, 25, 23, 0.14); --border-subtle: rgba(28, 25, 23, 0.08);
+      --text-primary: #1C1917; --text-secondary: #6E645A; --accent-gold: #B45309; --btn-primary-bg: #1C1917; --btn-primary-ink: #FAF7F2;
+    }
+    body { background-color: var(--bg-canvas); color: var(--text-primary); transition: background-color 260ms ease, color 260ms ease; }
+    .gambit-surface { background-color: var(--bg-surface); border-color: var(--border-subtle); }
+    .gambit-surface-2 { background-color: var(--bg-surface-2); border-color: var(--border-subtle); }
+    .gambit-glass { background-color: var(--bg-glass); backdrop-filter: blur(14px); border-color: var(--border-hairline); }
+    .gambit-btn-primary { background-color: var(--btn-primary-bg); color: var(--btn-primary-ink); }
+    .gambit-muted { color: var(--text-secondary); }
+    .gambit-accent { color: var(--accent-gold); }
+    .gambit-border-gold { border-color: var(--border-hairline); }
+  </style>
+</head>
+<body class="font-body min-h-[884px] overflow-x-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <!-- Mobile Floating Telemetry Header -->
+  <header class="fixed top-3 left-0 right-0 z-50 px-gutter-md">
+    <div class="rounded-full border gambit-glass px-gutter-md py-gutter-xs flex items-center justify-between gap-gutter-xs shadow-lg">
+      <a href="#hero" class="flex items-center gap-1.5 shrink-0">
+        <span class="w-7 h-7 rounded-sm border gambit-border-gold flex items-center justify-center gambit-surface-2">
+          <span class="material-symbols-outlined text-title-sm gambit-accent">castle</span>
+        </span>
+        <span class="font-headline text-title-md" data-design-text-token="title-md">GAMBIT</span>
+      </a>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="theme-toggle" type="button" aria-label="Toggle theme" class="w-8 h-8 rounded-full border gambit-border-gold gambit-surface-2 flex items-center justify-center">
+          <span class="material-symbols-outlined text-label-lg gambit-accent" id="theme-icon">dark_mode</span>
+        </button>
+        <a href="/login" class="px-gutter-sm py-1 rounded-full border gambit-border-gold font-label text-label-sm" data-design-text-token="label-sm">Sign In</a>
+        <a href="/register" class="px-gutter-sm py-1 rounded-full gambit-btn-primary font-label text-label-sm" data-design-text-token="label-sm">Register</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex flex-col">
+    <!-- Section I: Hero (Particle Wordmark + Telemetry Header) -->
+    <section id="hero" data-motion="react-bits-particle-text" class="relative min-h-[680px] flex flex-col items-center justify-center px-gutter-md pt-20 pb-gutter-xl overflow-hidden text-center">
+      <canvas id="hero-canvas-mob" class="absolute inset-0 w-full h-full pointer-events-auto z-0" aria-hidden="true"></canvas>
+      <div class="relative z-10 flex flex-col items-center gap-gutter-md pointer-events-none">
+        <div class="inline-flex items-center gap-1.5 px-gutter-sm py-1 rounded-full border gambit-border-gold gambit-glass">
+          <span class="w-2 h-2 rounded-full bg-burnished-amber"></span>
+          <span class="font-mono text-mono-sm gambit-accent uppercase" data-design-text-token="mono-sm">SEASON 01 · DUAL-TRACK</span>
+        </div>
+        <div id="wordmark-slot" role="img" aria-label="GAMBIT interactive particle wordmark" class="w-full h-28 flex items-center justify-center"></div>
+        <p class="font-body text-body-md gambit-muted text-pretty" data-design-text-token="body-md">
+          Competitive accountability engineered like a precision tournament instrument. Lock runs, verify EXIF + UTC proof, and climb ranked Elo ladders.
+        </p>
+        <div class="flex items-center gap-gutter-sm pointer-events-auto">
+          <a href="/register" class="px-gutter-lg py-2.5 rounded-full gambit-btn-primary font-label text-label-md" data-design-text-token="label-md">Register</a>
+          <a href="/login" class="px-gutter-md py-2.5 rounded-full border gambit-border-gold gambit-glass font-label text-label-md" data-design-text-token="label-md">Sign In</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section II: Matrix Glyph Reveal -->
+    <section id="matrix-decode" data-motion="react-matrix-rain-bg" class="relative flex flex-col border-t gambit-border-gold">
+      <div class="px-gutter-md py-gutter-xl flex flex-col gap-gutter-md">
+        <span class="font-mono text-mono-sm gambit-accent uppercase" data-design-text-token="mono-sm">II · MATRIX DECODE</span>
+        <h2 class="font-display text-display-lg-mobile" data-design-text-token="display-lg-mobile">Core Protocol Mechanics</h2>
+
+        <article data-reveal="stagger-up" class="rounded-xl border gambit-surface p-gutter-md flex flex-col gap-gutter-xs">
+          <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">01 // CAPTURE</span>
+          <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Timed Focus Runs &amp; Proof Verification</h3>
+          <p class="font-body text-body-sm gambit-muted" data-design-text-token="body-sm">Stopwatch sprints paired with camera checkpoint EXIF + UTC verification.</p>
+        </article>
+        <article data-reveal="stagger-up" class="rounded-xl border gambit-surface p-gutter-md flex flex-col gap-gutter-xs">
+          <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">02 // HONOR</span>
+          <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Honor Score &amp; Gating</h3>
+          <p class="font-body text-body-sm gambit-muted" data-design-text-token="body-sm">Dynamic trust thresholds gate Mythic brackets and forfeit penalties.</p>
+        </article>
+        <article data-reveal="stagger-up" class="rounded-xl border gambit-surface p-gutter-md flex flex-col gap-gutter-xs">
+          <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">03 // LADDER</span>
+          <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Dual-Track Progression</h3>
+          <p class="font-body text-body-sm gambit-muted" data-design-text-token="body-sm">Track 1 ranked ladder and Track 2 private cohort Elo rooms.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Section III: Staggered Block / Tile Grid -->
+    <section id="grid-assembly" data-reveal="stagger-grid" class="px-gutter-md py-gutter-xl border-t gambit-border-gold flex flex-col gap-gutter-md">
+      <span class="font-mono text-mono-sm gambit-accent uppercase" data-design-text-token="mono-sm">III · GRID ASSEMBLY</span>
+      <h2 class="font-display text-display-lg-mobile" data-design-text-token="display-lg-mobile">Staggered Arena Modules</h2>
+      <div class="grid grid-cols-2 gap-gutter-sm">
+        <div class="rounded-xl border gambit-surface p-gutter-md">
+          <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">01</span>
+          <h3 class="font-title text-title-sm mt-1" data-design-text-token="title-sm">Blueprints</h3>
+          <p class="font-body text-body-sm gambit-muted mt-1" data-design-text-token="body-sm">Calibrated challenge templates.</p>
+        </div>
+        <div class="rounded-xl border gambit-surface p-gutter-md">
+          <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">02</span>
+          <h3 class="font-title text-title-sm mt-1" data-design-text-token="title-sm">Private Elo Rooms</h3>
+          <p class="font-body text-body-sm gambit-muted mt-1" data-design-text-token="body-sm">Isolated cohort Elo ladders.</p>
+        </div>
+        <div class="rounded-xl border gambit-surface p-gutter-md">
+          <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">03</span>
+          <h3 class="font-title text-title-sm mt-1" data-design-text-token="title-sm">Recalibration Feed</h3>
+          <p class="font-body text-body-sm gambit-muted mt-1" data-design-text-token="body-sm">Live bracket &amp; seat alerts.</p>
+        </div>
+        <div class="rounded-xl border gambit-surface p-gutter-md">
+          <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">04</span>
+          <h3 class="font-title text-title-sm mt-1" data-design-text-token="title-sm">Proof Audit</h3>
+          <p class="font-body text-body-sm gambit-muted mt-1" data-design-text-token="body-sm">Immutable EXIF + UTC ledger.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section IV: Atelier Configurator -->
+    <section id="configurator" class="px-gutter-md py-gutter-xl border-t gambit-border-gold flex flex-col gap-gutter-md">
+      <span class="font-mono text-mono-sm gambit-accent uppercase" data-design-text-token="mono-sm">IV · ATELIER</span>
+      <h2 class="font-display text-display-lg-mobile" data-design-text-token="display-lg-mobile">Live Finish Configurator</h2>
+
+      <div id="atelier-card-mob" class="rounded-xl border p-gutter-md flex flex-col gap-gutter-sm shadow-sm" style="background:#FFFFFF; border-color:rgba(28,25,23,0.16); color:#1C1917;">
+        <div class="flex items-center justify-between">
+          <span class="font-mono text-mono-sm" id="atelier-badge-mob" style="color:#B45309;" data-design-text-token="mono-sm">TRACK 1 · LIVE PREVIEW</span>
+          <span class="font-mono text-mono-md tabular-nums" id="atelier-timer-mob" style="color:#B45309;" data-design-text-token="mono-md">25:00</span>
+        </div>
+        <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Active Checkpoint</h3>
+        <p class="font-body text-body-sm opacity-75" data-design-text-token="body-sm">Unassigned Seat • EXIF + UTC Armed</p>
+      </div>
+
+      <div class="flex items-center justify-between">
+        <span class="font-label text-label-sm gambit-muted" data-design-text-token="label-sm">Surface &amp; Accent</span>
+        <button id="atelier-reset-mob" type="button" class="px-gutter-sm py-0.5 rounded-full border gambit-border-gold font-mono text-mono-sm" data-design-text-token="mono-sm">Reset</button>
+      </div>
+      <div class="flex flex-wrap gap-gutter-xs">
+        <button type="button" data-surface="obsidian" class="swatch-surface-m px-gutter-sm py-1 rounded-full border gambit-border-gold gambit-surface font-label text-label-sm">Obsidian Dusk</button>
+        <button type="button" data-surface="stone" class="swatch-surface-m px-gutter-sm py-1 rounded-full border gambit-border-gold gambit-surface font-label text-label-sm">Warm Stone</button>
+        <button type="button" data-surface="rose" class="swatch-surface-m px-gutter-sm py-1 rounded-full border gambit-border-gold gambit-surface font-label text-label-sm">Rose Glass</button>
+      </div>
+      <div class="flex flex-wrap gap-gutter-xs">
+        <button type="button" data-accent="#E5C17B" class="swatch-accent-m px-gutter-sm py-1 rounded-full border gambit-border-gold gambit-surface font-label text-label-sm">Champagne Gold</button>
+        <button type="button" data-accent="#818CF8" class="swatch-accent-m px-gutter-sm py-1 rounded-full border gambit-border-gold gambit-surface font-label text-label-sm">Violet Pulse</button>
+        <button type="button" data-accent="#10B981" class="swatch-accent-m px-gutter-sm py-1 rounded-full border gambit-border-gold gambit-surface font-label text-label-sm">Emerald Lock</button>
+      </div>
+    </section>
+
+    <!-- Section V: Specs & Final CTA -->
+    <section id="specs" class="px-gutter-md py-gutter-xl border-t gambit-border-gold flex flex-col gap-gutter-md">
+      <span class="font-mono text-mono-sm gambit-accent uppercase" data-design-text-token="mono-sm">V · SPECIFICATIONS</span>
+      <h2 class="font-display text-display-lg-mobile" data-design-text-token="display-lg-mobile">System Parameters</h2>
+      <div class="rounded-xl border gambit-surface divide-y divide-black/10">
+        <div class="p-gutter-md flex items-center justify-between"><span class="font-mono text-mono-sm gambit-muted" data-design-text-token="mono-sm">TRACKS</span><span class="font-label text-label-md" data-design-text-token="label-md">Ranked + Private</span></div>
+        <div class="p-gutter-md flex items-center justify-between"><span class="font-mono text-mono-sm gambit-muted" data-design-text-token="mono-sm">PROTOCOL</span><span class="font-label text-label-md" data-design-text-token="label-md">EXIF + UTC Lock</span></div>
+        <div class="p-gutter-md flex items-center justify-between"><span class="font-mono text-mono-sm gambit-muted" data-design-text-token="mono-sm">K-FACTORS</span><span class="font-label text-label-md" data-design-text-token="label-md">16 / 32 / 48</span></div>
+      </div>
+
+      <div class="rounded-xl border gambit-border-gold gambit-surface-2 p-gutter-lg flex flex-col items-center text-center gap-gutter-md">
+        <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Ready to enter the Arena?</h3>
+        <div class="flex items-center gap-gutter-sm w-full">
+          <a href="/register" class="flex-1 py-2.5 rounded-full gambit-btn-primary font-label text-label-md text-center" data-design-text-token="label-md">Create Account</a>
+          <a href="/login" class="flex-1 py-2.5 rounded-full border gambit-border-gold gambit-surface font-label text-label-md text-center" data-design-text-token="label-md">Sign In</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function() {
+    const root = document.documentElement, toggleBtn = document.getElementById('theme-toggle'), themeIcon = document.getElementById('theme-icon');
+    if (toggleBtn) toggleBtn.addEventListener('click', () => { const n = root.getAttribute('data-mode') === 'dark' ? 'light' : 'dark'; root.setAttribute('data-mode', n); themeIcon.textContent = n === 'dark' ? 'light_mode' : 'dark_mode'; });
+    const hc = document.getElementById('hero-canvas-mob');
+    if (hc) {
+      const ctx = hc.getContext('2d');
+      hc.width = hc.clientWidth; hc.height = hc.clientHeight;
+      const off = document.createElement('canvas'); off.width = 300; off.height = 90;
+      const octx = off.getContext('2d'); octx.fillStyle = '#FFF'; octx.font = '700 54px "Crimson Pro", serif'; octx.textAlign = 'center'; octx.textBaseline = 'middle'; octx.fillText('GAMBIT', 150, 45);
+      const slot = document.getElementById('wordmark-slot');
+      const heroSec = document.getElementById('hero');
+      const slotRect = slot.getBoundingClientRect();
+      const secRect = heroSec.getBoundingClientRect();
+      const centerY = (slotRect.top - secRect.top) + slotRect.height / 2;
+      const data = octx.getImageData(0, 0, 300, 90).data, pts = [];
+      for (let y = 0; y < 90; y += 3) for (let x = 0; x < 300; x += 3) if (data[(y * 300 + x) * 4 + 3] > 140) pts.push({ x: (hc.width - 300) / 2 + x, y: centerY - 45 + y, gold: Math.random() > 0.35 });
+      const draw = () => {
+        ctx.clearRect(0, 0, hc.width, hc.height);
+        const isDark = root.getAttribute('data-mode') === 'dark';
+        pts.forEach(p => { ctx.fillStyle = p.gold ? (isDark ? '#E5C17B' : '#B45309') : (isDark ? '#F4F1EA' : '#1C1917'); ctx.fillRect(p.x, p.y, 2, 2); });
+      };
+      draw();
+      toggleBtn?.addEventListener('click', draw);
+    }
+    const card = document.getElementById('atelier-card-mob');
+    const badge = document.getElementById('atelier-badge-mob');
+    const timer = document.getElementById('atelier-timer-mob');
+    const resetBtn = document.getElementById('atelier-reset-mob');
+    const SURFACES = { obsidian: { bg: '#11131C', border: 'rgba(229,193,123,0.28)', ink: '#F4F1EA' }, stone: { bg: '#F3EFE7', border: 'rgba(28,25,23,0.18)', ink: '#1C1917' }, rose: { bg: '#1F1318', border: 'rgba(217,119,87,0.38)', ink: '#F9ECE8' } };
+    document.querySelectorAll('.swatch-surface-m').forEach(b => b.addEventListener('click', () => { const s = SURFACES[b.dataset.surface]; card.style.background = s.bg; card.style.borderColor = s.border; card.style.color = s.ink; }));
+    document.querySelectorAll('.swatch-accent-m').forEach(b => b.addEventListener('click', () => { badge.style.color = b.dataset.accent; timer.style.color = b.dataset.accent; }));
+    if (resetBtn) resetBtn.addEventListener('click', () => { const s = SURFACES.obsidian; card.style.background = s.bg; card.style.borderColor = s.border; card.style.color = s.ink; badge.style.color = '#E5C17B'; timer.style.color = '#E5C17B'; });
+  })();
+  </script>
+
+
+</body></html>
+
+<!-- Gambit Landing — Desktop Light -->
+<!DOCTYPE html><html lang="en" data-mode="light"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gambit — Competitive Accountability &amp; Dual-Track Arena (Light)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'burnished-amber': '#D97706',
+        'terracotta': '#C25934',
+        'warm-alabaster': '#FAF7F2',
+        'warm-sand': '#E5DDD0',
+        'charcoal-espresso': '#1C1917',
+        'warm-taupe': '#6E645A',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'light-primary': '#8D4B00',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#FFEDE3',
+        'light-on-primary-container': '#2F1500',
+        'light-secondary': '#A0401D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFDBD0',
+        'light-on-secondary-container': '#390C00',
+        'light-background': '#FAF7F2',
+        'light-on-background': '#1C1917',
+        'light-surface': '#FAF7F2',
+        'light-on-surface': '#1C1917',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F6F3EE',
+        'light-surface-container': '#F0EDE9',
+        'light-surface-container-high': '#EBE8E3',
+        'light-on-surface-variant': '#6E645A',
+        'light-outline': '#887364',
+        'light-outline-variant': '#E5DDD0',
+        'dark-primary': '#FFB77D',
+        'dark-on-primary': '#4D2600',
+        'dark-primary-container': '#6E3900',
+        'dark-on-primary-container': '#FFEDE3',
+        'dark-secondary': '#FFB59D',
+        'dark-on-secondary': '#5D1900',
+        'dark-secondary-container': '#802906',
+        'dark-on-secondary-container': '#FFDBD0',
+        'dark-background': '#131411',
+        'dark-on-background': '#E5E2DD',
+        'dark-surface': '#131411',
+        'dark-on-surface': '#E5E2DD',
+        'dark-surface-container-lowest': '#0E0E0C',
+        'dark-surface-container-low': '#1C1C19',
+        'dark-surface-container': '#20201D',
+        'dark-surface-container-high': '#2A2A27',
+        'dark-on-surface-variant': '#B8AEA4',
+        'dark-outline': '#A38C7C',
+        'dark-outline-variant': '#353532',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Crimson Pro"', 'sans-serif'],
+        'headline': ['"Crimson Pro"', 'sans-serif'],
+        'title': ['"Recursive"', 'sans-serif'],
+        'body': ['"Recursive"', 'sans-serif'],
+        'label': ['"Recursive"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-display': ['48px', { lineHeight: '52px', letterSpacing: '-1px', fontWeight: '600' }],
+        'mono-display-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '280ms',
+        'spring-snap': '400ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'spring-snap': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'spring-snap': 'cubic-bezier(0.23, 1, 0.32, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,500;0,600;1,500&amp;family=Recursive:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    :root[data-mode="dark"] {
+      --bg-canvas: #090A0F;
+      --bg-surface: #11131C;
+      --bg-surface-2: #171A26;
+      --bg-glass: rgba(17, 19, 28, 0.78);
+      --border-hairline: rgba(229, 193, 123, 0.16);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --text-primary: #F4F1EA;
+      --text-secondary: #9CA3B8;
+      --accent-gold: #E5C17B;
+      --accent-rose: #D97757;
+      --accent-violet: #818CF8;
+      --btn-primary-bg: #E5C17B;
+      --btn-primary-ink: #090A0F;
+    }
+    :root[data-mode="light"] {
+      --bg-canvas: #FAF7F2;
+      --bg-surface: #FFFFFF;
+      --bg-surface-2: #F3EFE7;
+      --bg-glass: rgba(255, 255, 255, 0.85);
+      --border-hairline: rgba(28, 25, 23, 0.14);
+      --border-subtle: rgba(28, 25, 23, 0.08);
+      --text-primary: #1C1917;
+      --text-secondary: #6E645A;
+      --accent-gold: #9A4306;
+      --accent-rose: #C25934;
+      --accent-violet: #4F46E5;
+      --btn-primary-bg: #1C1917;
+      --btn-primary-ink: #FAF7F2;
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      transition: background-color 280ms ease, color 280ms ease;
+    }
+    .gambit-surface {
+      background-color: var(--bg-surface);
+      border-color: var(--border-subtle);
+      transition: background-color 280ms ease, border-color 280ms ease;
+    }
+    .gambit-surface-2 {
+      background-color: var(--bg-surface-2);
+      border-color: var(--border-subtle);
+      transition: background-color 280ms ease, border-color 280ms ease;
+    }
+    .gambit-glass {
+      background-color: var(--bg-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-color: var(--border-hairline);
+    }
+    .gambit-btn-primary {
+      background-color: var(--btn-primary-bg);
+      color: var(--btn-primary-ink);
+    }
+    .gambit-muted { color: var(--text-secondary); }
+    .gambit-accent { color: var(--accent-gold); }
+    .gambit-border-gold { border-color: var(--border-hairline); }
+
+    /* Staggered Block / Tile Grid */
+    .puzzle-tile {
+      position: relative;
+      transition: transform 280ms cubic-bezier(0.23, 1, 0.32, 1), border-color 220ms ease;
+    }
+    .puzzle-tile:hover {
+      transform: translateY(-4px);
+      border-color: var(--accent-gold);
+    }
+    /* Atelier Preview Stage */
+    .atelier-stage {
+      perspective: 1100px;
+    }
+    .atelier-preview {
+      transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), background-color 260ms ease, border-color 260ms ease, color 260ms ease;
+      transform-style: preserve-3d;
+    }
+    input[type="range"] {
+      background: transparent;
+      accent-color: var(--accent-gold);
+    }
+  </style>
+</head>
+<body class="font-body min-h-[1024px] overflow-x-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- 1. Floating Telemetry Header -->
+  <header class="fixed top-4 left-0 right-0 z-50 px-gutter-lg">
+    <div class="max-w-7xl mx-auto rounded-full border gambit-glass px-gutter-lg py-gutter-sm flex items-center justify-between gap-gutter-md shadow-lg">
+      <!-- Emblem + Wordmark -->
+      <a href="#hero" class="flex items-center gap-gutter-sm shrink-0">
+        <span class="w-8 h-8 rounded-sm border gambit-border-gold flex items-center justify-center gambit-surface-2">
+          <span class="material-symbols-outlined text-title-sm gambit-accent">castle</span>
+        </span>
+        <span class="font-headline text-headline-md tracking-tight" data-design-text-token="headline-md">GAMBIT</span>
+      </a>
+
+      <!-- Roman Chapter Jump Links -->
+      <nav aria-label="Chapter navigation" class="hidden lg:flex items-center gap-gutter-md">
+        <a href="#hero" class="font-mono text-mono-sm gambit-muted hover:text-burnished-amber transition-colors" data-design-text-token="mono-sm">I · Hero</a>
+        <a href="#matrix-decode" class="font-mono text-mono-sm gambit-muted hover:text-burnished-amber transition-colors" data-design-text-token="mono-sm">II · Matrix Decode</a>
+        <a href="#grid-assembly" class="font-mono text-mono-sm gambit-muted hover:text-burnished-amber transition-colors" data-design-text-token="mono-sm">III · Grid Assembly</a>
+        <a href="#configurator" class="font-mono text-mono-sm gambit-muted hover:text-burnished-amber transition-colors" data-design-text-token="mono-sm">IV · Configurator</a>
+        <a href="#specs" class="font-mono text-mono-sm gambit-muted hover:text-burnished-amber transition-colors" data-design-text-token="mono-sm">V · Specs</a>
+      </nav>
+
+      <!-- Theme Toggle + Auth CTAs -->
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <button id="theme-toggle" type="button" aria-label="Toggle dark or light mode" class="w-9 h-9 rounded-full border gambit-border-gold gambit-surface-2 flex items-center justify-center hover:opacity-85 transition-opacity">
+          <span class="material-symbols-outlined text-title-sm gambit-accent" id="theme-icon">dark_mode</span>
+        </button>
+        <a href="/login" class="px-gutter-md py-1.5 rounded-full border gambit-border-gold font-label text-label-md hover:opacity-80 transition-opacity" data-design-text-token="label-md">Sign In</a>
+        <a href="/register" class="px-gutter-md py-1.5 rounded-full gambit-btn-primary font-label text-label-md hover:opacity-90 transition-opacity" data-design-text-token="label-md">Register</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex flex-col">
+
+    <!-- 2. Section I — Hero: Particle Wordmark + Telemetry Header -->
+    <section id="hero" data-motion="react-bits-particle-text" class="relative min-h-[1024px] flex flex-col items-center justify-center px-gutter-xl pt-24 pb-gutter-xl overflow-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <!-- Cursor-Reactive Particle Wordmark & Telemetry Trails Canvas -->
+      <canvas id="hero-canvas" class="absolute inset-0 w-full h-full pointer-events-auto z-0" aria-hidden="true"></canvas>
+
+      <div class="relative z-10 max-w-4xl mx-auto w-full flex flex-col items-center text-center gap-gutter-lg pointer-events-none">
+        <div class="inline-flex items-center gap-gutter-sm px-gutter-md py-1.5 rounded-full border gambit-border-gold gambit-glass">
+          <span class="w-2 h-2 rounded-full bg-burnished-amber"></span>
+          <span class="font-mono text-mono-sm gambit-accent tracking-widest uppercase" data-design-text-token="mono-sm">SEASON 01 · DUAL-TRACK ARENA</span>
+        </div>
+
+        <!-- Spacer for Particle Wordmark ("GAMBIT" rendered dynamically on canvas right here) -->
+        <div id="wordmark-slot-desktop" role="img" class="w-full h-44 flex items-center justify-center" aria-label="GAMBIT interactive particle wordmark"></div>
+
+        <p class="font-body text-title-md gambit-muted max-w-2xl text-pretty" data-design-text-token="title-md">
+          Competitive accountability engineered like a precision tournament instrument. Lock your focus run, verify checkpoints with live EXIF + UTC proof, and climb ranked Elo ladders or private rooms.
+        </p>
+
+        <div class="flex flex-wrap items-center justify-center gap-gutter-md pointer-events-auto">
+          <a href="/register" class="inline-flex items-center gap-gutter-sm px-gutter-xl py-3.5 rounded-full gambit-btn-primary font-label text-label-lg shadow-lg hover:scale-105 transition-transform" data-design-text-token="label-lg">
+            <span>Register</span>
+            <span class="material-symbols-outlined text-title-sm" aria-hidden="true">arrow_forward</span>
+          </a>
+          <a href="/login" class="inline-flex items-center gap-gutter-xs px-gutter-lg py-3.5 rounded-full border gambit-border-gold gambit-glass font-label text-label-lg hover:opacity-85 transition-opacity" data-design-text-token="label-lg">
+            <span>Sign In</span>
+          </a>
+        </div>
+
+        <!-- Live Telemetry Strip -->
+        <div class="grid grid-cols-3 gap-gutter-lg pt-gutter-md border-t gambit-border-gold w-full max-w-xl">
+          <div>
+            <span class="block font-mono text-mono-sm gambit-muted" data-design-text-token="mono-sm">VERIFICATION</span>
+            <span class="font-mono text-mono-md gambit-accent" data-design-text-token="mono-md">EXIF + UTC LOCK</span>
+          </div>
+          <div>
+            <span class="block font-mono text-mono-sm gambit-muted" data-design-text-token="mono-sm">PROGRESSION</span>
+            <span class="font-mono text-mono-md" data-design-text-token="mono-md">TRACK 1 &amp; TRACK 2</span>
+          </div>
+          <div>
+            <span class="block font-mono text-mono-sm gambit-muted" data-design-text-token="mono-sm">TELEMETRY</span>
+            <span class="font-mono text-mono-md" data-design-text-token="mono-md">60FPS KINETIC</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Section II — Matrix Glyph Reveal Section -->
+    <section id="matrix-decode" data-motion="react-matrix-rain-bg" class="relative flex flex-col border-t gambit-border-gold">
+      <div class="relative py-section px-gutter-xl overflow-hidden">
+        <canvas id="matrix-canvas" class="absolute inset-0 w-full h-full opacity-25 pointer-events-none" aria-hidden="true"></canvas>
+
+        <div class="relative z-10 max-w-7xl mx-auto flex flex-col gap-gutter-xl">
+          <div class="flex flex-wrap items-end justify-between gap-gutter-md">
+            <div>
+              <span class="font-mono text-mono-sm gambit-accent uppercase tracking-widest" data-design-text-token="mono-sm">II · MATRIX DECODE</span>
+              <h2 class="font-display text-display-lg mt-1" data-design-text-token="display-lg">Core Protocol Mechanics</h2>
+            </div>
+            <p class="font-body text-body-md gambit-muted max-w-md" data-design-text-token="body-md">
+              Every session resolves from raw telemetry into three immutable accountability pillars.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-gutter-lg items-stretch">
+            <!-- Pillar 1 -->
+            <article data-reveal="stagger-up" class="rounded-xl border gambit-surface p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">01 // CAPTURE</span>
+                <span class="material-symbols-outlined text-title-md gambit-accent" aria-hidden="true">photo_camera</span>
+              </div>
+              <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Timed Focus Runs &amp; Proof Verification</h3>
+              <p class="font-body text-body-md gambit-muted" data-design-text-token="body-md">
+                Mechanical stopwatch sprints paired with camera checkpoint verification, EXIF metadata validation, and UTC timestamp locks.
+              </p>
+              <div class="mt-auto pt-gutter-sm border-t gambit-border-gold font-mono text-mono-sm gambit-muted scramble-target" data-motion="text-scramble" data-final="STATUS: EXIF_UTC_VERIFIED" data-design-text-token="mono-sm">
+                STATUS: EXIF_UTC_VERIFIED
+              </div>
+            </article>
+
+            <!-- Pillar 2 -->
+            <article data-reveal="stagger-up" class="rounded-xl border gambit-surface p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">02 // HONOR</span>
+                <span class="material-symbols-outlined text-title-md gambit-accent" aria-hidden="true">shield</span>
+              </div>
+              <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Honor Score &amp; Gating</h3>
+              <p class="font-body text-body-md gambit-muted" data-design-text-token="body-md">
+                Dynamic trust thresholds gate high-tier Mythic brackets. Unverified forfeits trigger immediate Honor decay and escrow penalties.
+              </p>
+              <div class="mt-auto pt-gutter-sm border-t gambit-border-gold font-mono text-mono-sm gambit-muted scramble-target" data-motion="text-scramble" data-final="THRESHOLD: &gt;= 85 HONOR" data-design-text-token="mono-sm">
+                THRESHOLD: &gt;= 85 HONOR
+              </div>
+            </article>
+
+            <!-- Pillar 3 -->
+            <article data-reveal="stagger-up" class="rounded-xl border gambit-surface p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">03 // LADDER</span>
+                <span class="material-symbols-outlined text-title-md gambit-accent" aria-hidden="true">trophy</span>
+              </div>
+              <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Dual-Track Progression</h3>
+              <p class="font-body text-body-md gambit-muted" data-design-text-token="body-md">
+                Compete on Track 1&#39;s global ranked Elo ladder with Top 10% Mythic caps, or host Track 2 private Elo rooms with custom stakes.
+              </p>
+              <div class="mt-auto pt-gutter-sm border-t gambit-border-gold font-mono text-mono-sm gambit-muted scramble-target" data-motion="text-scramble" data-final="MODE: TRACK_1 | TRACK_2" data-design-text-token="mono-sm">
+                MODE: TRACK_1 | TRACK_2
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Section III — Staggered Block / Tile Grid Section -->
+    <section id="grid-assembly" data-reveal="stagger-grid" class="py-section px-gutter-xl border-t gambit-border-gold">
+      <div class="max-w-7xl mx-auto flex flex-col gap-gutter-xl">
+        <div class="flex flex-wrap items-end justify-between gap-gutter-md">
+          <div>
+            <span class="font-mono text-mono-sm gambit-accent uppercase tracking-widest" data-design-text-token="mono-sm">III · GRID ASSEMBLY</span>
+            <h2 class="font-display text-display-lg mt-1" data-design-text-token="display-lg">Staggered Architecture Assembly</h2>
+          </div>
+          <p class="font-body text-body-md gambit-muted max-w-md" data-design-text-token="body-md">
+            Four modular Arena systems snap into alignment row-by-row from blueprint creation to cryptographic proof audit.
+          </p>
+        </div>
+
+        <!-- Staggered Feature Card Grid -->
+        <div class="grid grid-cols-2 gap-gutter-lg items-stretch">
+          <article class="puzzle-tile rounded-xl border gambit-surface p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span class="px-gutter-sm py-1 rounded-full gambit-surface-2 border gambit-border-gold font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">MODULE 01</span>
+              <span class="material-symbols-outlined text-title-md gambit-muted" aria-hidden="true">architecture</span>
+            </div>
+            <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Blueprints</h3>
+            <p class="font-body text-body-md gambit-muted" data-design-text-token="body-md">
+              Structured challenge templates with calibrated hardness ratings, checkpoint intervals, and deterministic win conditions.
+            </p>
+          </article>
+
+          <article class="puzzle-tile rounded-xl border gambit-surface p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span class="px-gutter-sm py-1 rounded-full gambit-surface-2 border gambit-border-gold font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">MODULE 02</span>
+              <span class="material-symbols-outlined text-title-md gambit-muted" aria-hidden="true">meeting_room</span>
+            </div>
+            <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Private Elo Rooms</h3>
+            <p class="font-body text-body-md gambit-muted" data-design-text-token="body-md">
+              Isolated cohort arenas with configurable K-factors, invite-only access keys, and independent season leaderboards.
+            </p>
+          </article>
+
+          <article class="puzzle-tile rounded-xl border gambit-surface p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span class="px-gutter-sm py-1 rounded-full gambit-surface-2 border gambit-border-gold font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">MODULE 03</span>
+              <span class="material-symbols-outlined text-title-md gambit-muted" aria-hidden="true">tune</span>
+            </div>
+            <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Recalibration Feed</h3>
+            <p class="font-body text-body-md gambit-muted" data-design-text-token="body-md">
+              Real-time bracket threshold shifts, Mythic seat defense alerts, and incoming head-to-head sprint challenges.
+            </p>
+          </article>
+
+          <article class="puzzle-tile rounded-xl border gambit-surface p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span class="px-gutter-sm py-1 rounded-full gambit-surface-2 border gambit-border-gold font-mono text-mono-sm gambit-accent" data-design-text-token="mono-sm">MODULE 04</span>
+              <span class="material-symbols-outlined text-title-md gambit-muted" aria-hidden="true">fact_check</span>
+            </div>
+            <h3 class="font-headline text-headline-md" data-design-text-token="headline-md">Proof Audit</h3>
+            <p class="font-body text-body-md gambit-muted" data-design-text-token="body-md">
+              Immutable ledger of submitted camera proofs, peer/arbiter verifications, and escrow settlement receipts.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Section IV — Interactive Stage & Live "Atelier" Configurator -->
+    <section id="configurator" class="py-section px-gutter-xl border-t gambit-border-gold">
+      <div class="max-w-7xl mx-auto grid grid-cols-12 gap-gutter-xl items-center">
+        <!-- Controls Column -->
+        <div class="col-span-5 flex flex-col gap-gutter-lg">
+          <div>
+            <span class="font-mono text-mono-sm gambit-accent uppercase tracking-widest" data-design-text-token="mono-sm">IV · ATELIER CONFIGURATOR</span>
+            <h2 class="font-display text-display-lg mt-1" data-design-text-token="display-lg">Live Finish &amp; Stage Control</h2>
+            <p class="font-body text-body-md gambit-muted mt-gutter-xs" data-design-text-token="body-md">
+              Scrub the stage angle or switch surface and accent finishes to preview your Arena instrument in real time.
+            </p>
+          </div>
+
+          <!-- Angle Scrub Control -->
+          <div class="rounded-xl border gambit-surface p-gutter-md flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <label for="angle-scrub" class="font-label text-label-md" data-design-text-token="label-md">Stage Perspective Angle</label>
+              <div class="flex items-center gap-gutter-sm">
+                <span id="angle-readout" class="font-mono text-mono-sm gambit-accent tabular-nums" data-design-text-token="mono-sm">0°</span>
+                <button id="atelier-reset" type="button" class="px-gutter-sm py-0.5 rounded-full border gambit-border-gold font-mono text-mono-sm hover:opacity-80" data-design-text-token="mono-sm">Reset</button>
+              </div>
+            </div>
+            <input id="angle-scrub" type="range" min="-22" max="22" value="0" class="w-full accent-burnished-amber cursor-pointer">
+          </div>
+
+          <!-- Surface Swatches -->
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md gambit-muted" data-design-text-token="label-md">Surface Finish</span>
+            <div class="flex flex-wrap gap-gutter-sm">
+              <button type="button" data-surface="obsidian" class="swatch-surface px-gutter-md py-gutter-xs rounded-full border gambit-border-gold gambit-surface font-label text-label-md">Obsidian Dusk</button>
+              <button type="button" data-surface="stone" class="swatch-surface px-gutter-md py-gutter-xs rounded-full border gambit-border-gold gambit-surface font-label text-label-md">Warm Stone</button>
+              <button type="button" data-surface="rose" class="swatch-surface px-gutter-md py-gutter-xs rounded-full border gambit-border-gold gambit-surface font-label text-label-md">Rose Glass</button>
+            </div>
+          </div>
+
+          <!-- Accent Swatches -->
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md gambit-muted" data-design-text-token="label-md">Accent Calibration</span>
+            <div class="flex flex-wrap gap-gutter-sm">
+              <button type="button" data-accent="#E5C17B" class="swatch-accent px-gutter-md py-gutter-xs rounded-full border gambit-border-gold gambit-surface font-label text-label-md">Champagne Gold</button>
+              <button type="button" data-accent="#818CF8" class="swatch-accent px-gutter-md py-gutter-xs rounded-full border gambit-border-gold gambit-surface font-label text-label-md">Violet Pulse</button>
+              <button type="button" data-accent="#10B981" class="swatch-accent px-gutter-md py-gutter-xs rounded-full border gambit-border-gold gambit-surface font-label text-label-md">Emerald Lock</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Preview Card Stage -->
+        <div class="col-span-7 atelier-stage flex items-center justify-center">
+          <div id="atelier-card" class="atelier-preview w-full rounded-xl border p-gutter-xl shadow-xl flex flex-col gap-gutter-lg" style="background:#FFFFFF; border-color:rgba(28,25,23,0.16); color:#1C1917;">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-mono-sm uppercase tracking-widest" id="atelier-badge" style="color:#B45309;" data-design-text-token="mono-sm">TRACK 1 · RANKED INSTRUMENT</span>
+              <span class="font-mono text-mono-sm opacity-75" data-design-text-token="mono-sm">LIVE PREVIEW</span>
+            </div>
+
+            <div class="flex items-center justify-between gap-gutter-lg">
+              <div>
+                <h3 class="font-headline text-headline-lg" data-design-text-token="headline-lg">Active Checkpoint</h3>
+                <p class="font-body text-body-md opacity-75 mt-1" data-design-text-token="body-md">EXIF + UTC Camera Proof Armed</p>
+              </div>
+              <div class="text-right">
+                <span class="font-mono text-mono-display tabular-nums" id="atelier-timer" style="color:#B45309;" data-design-text-token="mono-display">25:00</span>
+                <span class="block font-mono text-mono-sm opacity-70" data-design-text-token="mono-sm">REMAINING</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-gutter-md pt-gutter-md border-t border-black/10">
+              <div>
+                <span class="block font-mono text-mono-sm opacity-65" data-design-text-token="mono-sm">COMPETITOR</span>
+                <span class="font-title text-title-sm" data-design-text-token="title-sm">Unassigned Seat</span>
+              </div>
+              <div>
+                <span class="block font-mono text-mono-sm opacity-65" data-design-text-token="mono-sm">HONOR GATE</span>
+                <span class="font-title text-title-sm" data-design-text-token="title-sm">Verified Tier</span>
+              </div>
+              <div>
+                <span class="block font-mono text-mono-sm opacity-65" data-design-text-token="mono-sm">STAKE VAULT</span>
+                <span class="font-title text-title-sm" data-design-text-token="title-sm">Escrow Ready</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Section V — Editorial Specification Sheet & Final Entry CTA -->
+    <section id="specs" class="py-section px-gutter-xl border-t gambit-border-gold">
+      <div class="max-w-7xl mx-auto flex flex-col gap-gutter-xl">
+        <div>
+          <span class="font-mono text-mono-sm gambit-accent uppercase tracking-widest" data-design-text-token="mono-sm">V · SYSTEM SPECIFICATIONS</span>
+          <h2 class="font-display text-display-lg mt-1" data-design-text-token="display-lg">Architectural Parameters</h2>
+        </div>
+
+        <!-- Tabular Specification Grid -->
+        <div class="rounded-xl border gambit-surface overflow-hidden">
+          <div class="grid grid-cols-3 border-b gambit-border-gold">
+            <div class="p-gutter-lg border-r gambit-border-gold">
+              <span class="block font-mono text-mono-sm gambit-accent mb-1" data-design-text-token="mono-sm">01 · TRACKS</span>
+              <h3 class="font-title text-title-md mb-1" data-design-text-token="title-md">Dual-Track Arena</h3>
+              <p class="font-body text-body-sm gambit-muted" data-design-text-token="body-sm">Track 1 Public Ranked Ladder + Track 2 Private Cohort Rooms.</p>
+            </div>
+            <div class="p-gutter-lg border-r gambit-border-gold">
+              <span class="block font-mono text-mono-sm gambit-accent mb-1" data-design-text-token="mono-sm">02 · VERIFICATION</span>
+              <h3 class="font-title text-title-md mb-1" data-design-text-token="title-md">EXIF + UTC Lock</h3>
+              <p class="font-body text-body-sm gambit-muted" data-design-text-token="body-sm">Live camera capture verified against device timestamp &amp; sensor hash.</p>
+            </div>
+            <div class="p-gutter-lg">
+              <span class="block font-mono text-mono-sm gambit-accent mb-1" data-design-text-token="mono-sm">03 · HONOR</span>
+              <h3 class="font-title text-title-md mb-1" data-design-text-token="title-md">Dynamic Gating</h3>
+              <p class="font-body text-body-sm gambit-muted" data-design-text-token="body-sm">Automated Honor scoring gates Mythic brackets and forfeit penalties.</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-3">
+            <div class="p-gutter-lg border-r gambit-border-gold">
+              <span class="block font-mono text-mono-sm gambit-accent mb-1" data-design-text-token="mono-sm">04 · VAULT</span>
+              <h3 class="font-title text-title-md mb-1" data-design-text-token="title-md">Savings &amp; Stake Vault</h3>
+              <p class="font-body text-body-sm gambit-muted" data-design-text-token="body-sm">Self-betting escrow released strictly upon verified checkpoint completion.</p>
+            </div>
+            <div class="p-gutter-lg border-r gambit-border-gold">
+              <span class="block font-mono text-mono-sm gambit-accent mb-1" data-design-text-token="mono-sm">05 · K-FACTORS</span>
+              <h3 class="font-title text-title-md mb-1" data-design-text-token="title-md">Room K-Factors</h3>
+              <p class="font-body text-body-sm gambit-muted" data-design-text-token="body-sm">Configurable Elo volatility (K=16, K=32, K=48) per private room.</p>
+            </div>
+            <div class="p-gutter-lg">
+              <span class="block font-mono text-mono-sm gambit-accent mb-1" data-design-text-token="mono-sm">06 · ISOLATION</span>
+              <h3 class="font-title text-title-md mb-1" data-design-text-token="title-md">Per-User Isolation</h3>
+              <p class="font-body text-body-sm gambit-muted" data-design-text-token="body-sm">Strict tenant-scoped wallets, proof ledgers, and private room keys.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Final Entry CTA Banner -->
+        <div class="rounded-xl border gambit-border-gold gambit-surface-2 p-gutter-xl flex flex-wrap items-center justify-between gap-gutter-lg">
+          <div>
+            <h2 class="font-display text-display-lg" data-design-text-token="display-lg">Ready to enter the Arena?</h2>
+            <p class="font-body text-body-md gambit-muted mt-1" data-design-text-token="body-md">
+              Initialize your competitor profile, configure your first blueprint, and lock your opening run.
+            </p>
+          </div>
+          <div class="flex items-center gap-gutter-md">
+            <a href="/register" class="px-gutter-xl py-3.5 rounded-full gambit-btn-primary font-label text-label-lg hover:opacity-90 transition-opacity" data-design-text-token="label-lg">Create Account</a>
+            <a href="/login" class="px-gutter-xl py-3.5 rounded-full border gambit-border-gold gambit-surface font-label text-label-lg hover:opacity-85 transition-opacity" data-design-text-token="label-lg">Sign In</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+  (function() {
+    // 1. Dark / Light Theme Toggle
+    const root = document.documentElement;
+    const toggleBtn = document.getElementById('theme-toggle');
+    const themeIcon = document.getElementById('theme-icon');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        const next = root.getAttribute('data-mode') === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-mode', next);
+        themeIcon.textContent = next === 'dark' ? 'light_mode' : 'dark_mode';
+      });
+    }
+
+    // 2. Hero Canvas: Velocity Light-Streak Trails + Interactive Particle Wordmark ("GAMBIT")
+    const heroCanvas = document.getElementById('hero-canvas');
+    if (heroCanvas) {
+      const ctx = heroCanvas.getContext('2d');
+      let w = 0, h = 0, particles = [], streaks = [];
+      const ptr = { x: -9999, y: -9999, active: false };
+
+      const buildWordmark = () => {
+        particles = [];
+        const off = document.createElement('canvas');
+        off.width = Math.min(820, Math.max(320, w * 0.72));
+        off.height = 160;
+        const octx = off.getContext('2d');
+        octx.fillStyle = '#FFFFFF';
+        octx.font = `700 ${Math.round(off.width * 0.16)}px "Crimson Pro", serif`;
+        octx.textAlign = 'center';
+        octx.textBaseline = 'middle';
+        octx.fillText('GAMBIT', off.width / 2, off.height / 2);
+        const data = octx.getImageData(0, 0, off.width, off.height).data;
+        const step = 4;
+        const slot = document.getElementById('wordmark-slot-desktop');
+        const heroSec = document.getElementById('hero');
+        const slotRect = slot.getBoundingClientRect();
+        const secRect = heroSec.getBoundingClientRect();
+        const centerY = (slotRect.top - secRect.top) + slotRect.height / 2;
+        const ox = (w - off.width) / 2;
+        const oy = centerY - off.height / 2;
+        for (let y = 0; y < off.height; y += step) {
+          for (let x = 0; x < off.width; x += step) {
+            if (data[(y * off.width + x) * 4 + 3] > 140) {
+              const tx = ox + x, ty = oy + y;
+              particles.push({
+                x: tx + (Math.random() - 0.5) * 40,
+                y: ty + (Math.random() - 0.5) * 40,
+                tx, ty, vx: 0, vy: 0,
+                gold: Math.random() > 0.35
+              });
+            }
+          }
+        }
+      };
+
+      const resizeHero = () => {
+        w = heroCanvas.width = heroCanvas.clientWidth;
+        h = heroCanvas.height = heroCanvas.clientHeight;
+        buildWordmark();
+        streaks = Array.from({ length: 28 }, () => ({
+          ang: Math.random() * Math.PI * 2,
+          dist: 120 + Math.random() * 520,
+          speed: 2.5 + Math.random() * 3.5,
+          len: 28 + Math.random() * 50
+        }));
+      };
+      resizeHero();
+      window.addEventListener('resize', resizeHero);
+      heroCanvas.addEventListener('pointermove', e => {
+        const r = heroCanvas.getBoundingClientRect();
+        ptr.x = e.clientX - r.left; ptr.y = e.clientY - r.top; ptr.active = true;
+      });
+      heroCanvas.addEventListener('pointerleave', () => { ptr.active = false; });
+
+      const tickHero = () => {
+        ctx.clearRect(0, 0, w, h);
+        const isDark = root.getAttribute('data-mode') === 'dark';
+        const cx = w / 2, cy = h * 0.34;
+        // Converging light-streak projectile trails
+        streaks.forEach(s => {
+          s.dist -= s.speed;
+          if (s.dist < 40) s.dist = 420 + Math.random() * 260;
+          const x1 = cx + Math.cos(s.ang) * s.dist;
+          const y1 = cy + Math.sin(s.ang) * s.dist;
+          const x2 = cx + Math.cos(s.ang) * (s.dist + s.len);
+          const y2 = cy + Math.sin(s.ang) * (s.dist + s.len);
+          ctx.strokeStyle = isDark ? 'rgba(229, 193, 123, 0.22)' : 'rgba(180, 83, 9, 0.16)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        });
+        // Particle Wordmark
+        particles.forEach(p => {
+          if (ptr.active) {
+            const dx = p.x - ptr.x, dy = p.y - ptr.y, d = Math.hypot(dx, dy);
+            if (d < 85 && d > 0.1) {
+              const f = (85 - d) / 85;
+              p.vx += (dx / d) * f * 5.2;
+              p.vy += (dy / d) * f * 5.2;
+            }
+          }
+          p.vx += (p.tx - p.x) * 0.12;
+          p.vy += (p.ty - p.y) * 0.12;
+          p.vx *= 0.8; p.vy *= 0.8;
+          p.x += p.vx; p.y += p.vy;
+          ctx.fillStyle = p.gold ? (isDark ? '#E5C17B' : '#B45309') : (isDark ? '#F4F1EA' : '#1C1917');
+          ctx.fillRect(p.x, p.y, 2.2, 2.2);
+        });
+        requestAnimationFrame(tickHero);
+      };
+      requestAnimationFrame(tickHero);
+    }
+
+    // 3. Matrix Glyph Rain Canvas
+    const matrixCanvas = document.getElementById('matrix-canvas');
+    if (matrixCanvas) {
+      const mctx = matrixCanvas.getContext('2d');
+      let mw = 0, mh = 0, cols = [];
+      const glyphs = '01GAMBITΔΣΩ✦';
+      const resizeM = () => {
+        mw = matrixCanvas.width = matrixCanvas.clientWidth;
+        mh = matrixCanvas.height = matrixCanvas.clientHeight;
+        cols = Array.from({ length: Math.ceil(mw / 22) }, () => Math.random() * mh);
+      };
+      resizeM();
+      window.addEventListener('resize', resizeM);
+      setInterval(() => {
+        const isDark = root.getAttribute('data-mode') === 'dark';
+        mctx.fillStyle = isDark ? 'rgba(9, 10, 15, 0.18)' : 'rgba(250, 247, 242, 0.22)';
+        mctx.fillRect(0, 0, mw, mh);
+        mctx.fillStyle = isDark ? '#818CF8' : '#B45309';
+        mctx.font = '13px "Spline Sans Mono", monospace';
+        cols.forEach((y, i) => {
+          const ch = glyphs[Math.floor(Math.random() * glyphs.length)];
+          mctx.fillText(ch, i * 22, y);
+          cols[i] = y > mh && Math.random() > 0.97 ? 0 : y + 18;
+        });
+      }, 65);
+    }
+
+    // 4. Atelier Live Configurator
+    const angleScrub = document.getElementById('angle-scrub');
+    const angleReadout = document.getElementById('angle-readout');
+    const atelierCard = document.getElementById('atelier-card');
+    const atelierBadge = document.getElementById('atelier-badge');
+    const atelierTimer = document.getElementById('atelier-timer');
+    const atelierReset = document.getElementById('atelier-reset');
+
+    const SURFACES = {
+      obsidian: { bg: '#11131C', border: 'rgba(229,193,123,0.28)', ink: '#F4F1EA' },
+      stone: { bg: '#F3EFE7', border: 'rgba(28,25,23,0.18)', ink: '#1C1917' },
+      rose: { bg: '#1F1318', border: 'rgba(217,119,87,0.38)', ink: '#F9ECE8' }
+    };
+
+    if (angleScrub && atelierCard) {
+      angleScrub.addEventListener('input', () => {
+        const deg = angleScrub.value;
+        angleReadout.textContent = `${deg}°`;
+        atelierCard.style.transform = `rotateY(${deg}deg) rotateX(${Math.round(-deg * 0.25)}deg)`;
+      });
+      document.querySelectorAll('.swatch-surface').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const s = SURFACES[btn.dataset.surface];
+          atelierCard.style.background = s.bg;
+          atelierCard.style.borderColor = s.border;
+          atelierCard.style.color = s.ink;
+        });
+      });
+      document.querySelectorAll('.swatch-accent').forEach(btn => {
+        btn.addEventListener('click', () => {
+          atelierBadge.style.color = btn.dataset.accent;
+          atelierTimer.style.color = btn.dataset.accent;
+        });
+      });
+      atelierReset.addEventListener('click', () => {
+        angleScrub.value = 0;
+        angleReadout.textContent = '0°';
+        atelierCard.style.transform = 'rotateY(0deg) rotateX(0deg)';
+        const s = SURFACES.obsidian;
+        atelierCard.style.background = s.bg;
+        atelierCard.style.borderColor = s.border;
+        atelierCard.style.color = s.ink;
+        atelierBadge.style.color = '#E5C17B';
+        atelierTimer.style.color = '#E5C17B';
+      });
+    }
+  })();
+  </script>
+
+
+</body></html>
