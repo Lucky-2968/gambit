@@ -1,5 +1,5 @@
 -- =============================================================================
--- Gambit — Supabase PostgreSQL Schema, RLS Policies & New-User Provisioning
+-- Gambit — Supabase PostgreSQL Schema, RLS Policies, Realtime & Room Timer RPCs
 -- Run this script in your Supabase Dashboard -> SQL Editor.
 -- =============================================================================
 
@@ -47,7 +47,7 @@ create table if not exists public.blueprints (
   difficulty text not null default 'Standard' check (difficulty in ('Standard', 'Hard', 'Extreme', 'Mythic')),
   duration_minutes integer not null default 45 check (duration_minutes > 0),
   default_stake integer not null default 0 check (default_stake >= 0),
-  track_type text not null default 'Track 1 Checkpoint Proof (EXIF + UTC)',
+  track_type text not null default 'Track 1 Checkpoint & Sling Proof',
   completion_rate text not null default '100%',
   description text not null default '',
   created_at timestamptz not null default now()
@@ -55,7 +55,7 @@ create table if not exists public.blueprints (
 
 create index if not exists idx_blueprints_user_id on public.blueprints (user_id, created_at desc);
 
--- 4. Public & Private Arena Rooms
+-- 4. Public & Private Arena Rooms (Synchronized Timer + Zero Monetary Stakes)
 create table if not exists public.rooms (
   id uuid primary key default gen_random_uuid(),
   code text not null unique,
@@ -64,19 +64,28 @@ create table if not exists public.rooms (
   category text not null default 'DEEP WORK',
   difficulty text not null default 'Hard' check (difficulty in ('Standard', 'Hard', 'Extreme', 'Mythic')),
   duration_minutes integer not null default 45 check (duration_minutes > 0),
-  default_stake integer not null default 100 check (default_stake >= 0),
+  default_stake integer not null default 0 check (default_stake >= 0),
   elo_floor integer not null default 1000 check (elo_floor >= 0),
   max_seats integer not null default 10 check (max_seats >= 2 and max_seats <= 50),
   is_public boolean not null default true,
   creator_id uuid not null references public.user_profiles (id) on delete cascade,
+  timer_started_at timestamptz,
+  timer_accumulated_seconds integer not null default 0 check (timer_accumulated_seconds >= 0),
+  timer_running boolean not null default false,
+  timer_target_seconds integer not null default 2700 check (timer_target_seconds > 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
+alter table public.rooms add column if not exists timer_started_at timestamptz;
+alter table public.rooms add column if not exists timer_accumulated_seconds integer not null default 0;
+alter table public.rooms add column if not exists timer_running boolean not null default false;
+alter table public.rooms add column if not exists timer_target_seconds integer not null default 2700;
+
 create index if not exists idx_rooms_public_created on public.rooms (is_public, created_at desc);
 create index if not exists idx_rooms_code on public.rooms (code);
 
--- 5. Room Memberships / Cohort Seats
+-- 5. Room Memberships / Cohort Seats (Includes unanimous pause vote)
 create table if not exists public.room_members (
   id uuid primary key default gen_random_uuid(),
   room_id uuid not null references public.rooms (id) on delete cascade,
@@ -86,9 +95,12 @@ create table if not exists public.room_members (
   active_challenge text not null default 'Calibration Sprint',
   stake_amount integer not null default 0 check (stake_amount >= 0),
   status text not null default 'Open Challenge' check (status in ('Active Sprint', 'Checkpoint Due', 'Open Challenge')),
+  pause_voted boolean not null default false,
   joined_at timestamptz not null default now(),
   unique (room_id, user_id)
 );
+
+alter table public.room_members add column if not exists pause_voted boolean not null default false;
 
 create index if not exists idx_room_members_room_id on public.room_members (room_id, seat_number);
 create index if not exists idx_room_members_user_id on public.room_members (user_id);
@@ -102,6 +114,7 @@ create table if not exists public.runs (
   title text not null,
   category text not null default 'DEEP WORK',
   difficulty text not null default 'Standard',
+  match_mode text not null default 'personal' check (match_mode in ('personal', 'online')),
   target_seconds integer not null default 1500 check (target_seconds > 0),
   elapsed_seconds integer not null default 0 check (elapsed_seconds >= 0),
   stake_amount integer not null default 0 check (stake_amount >= 0),
@@ -115,17 +128,25 @@ create table if not exists public.runs (
   honor_delta integer not null default 0,
   tx_hash text not null default '',
   timestamp_utc text not null default '',
-  -- New fields for Items 2-6
-  match_mode text not null default 'personal' check (match_mode in ('personal', 'online')),
-  proof_media_url text,
-  proof_media_type text check (proof_media_type in ('image', 'video')),
-  verdict text check (verdict in ('Brilliant', 'Great', 'Solid', 'Inaccuracy', 'Mistake', 'Blunder')),
-  verdict_breakdown text,
-  forfeit_reason text,
-  forfeit_advice text,
+  proof_media_url text not null default '',
+  proof_media_type text not null default '',
+  verdict text not null default '',
+  verdict_breakdown text not null default '',
+  forfeit_reason text not null default '',
+  forfeit_advice text not null default '',
+  retry_reminder_active boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.runs add column if not exists match_mode text not null default 'personal';
+alter table public.runs add column if not exists proof_media_url text not null default '';
+alter table public.runs add column if not exists proof_media_type text not null default '';
+alter table public.runs add column if not exists verdict text not null default '';
+alter table public.runs add column if not exists verdict_breakdown text not null default '';
+alter table public.runs add column if not exists forfeit_reason text not null default '';
+alter table public.runs add column if not exists forfeit_advice text not null default '';
+alter table public.runs add column if not exists retry_reminder_active boolean not null default false;
 
 create index if not exists idx_runs_user_created on public.runs (user_id, created_at desc);
 
@@ -223,13 +244,188 @@ begin
   end if;
 
   insert into public.room_members (
-    room_id, user_id, role, seat_number, active_challenge, stake_amount, status
+    room_id, user_id, role, seat_number, active_challenge, stake_amount, status, pause_voted
   ) values (
-    v_room.id, auth.uid(), 'member', v_next_seat, coalesce(nullif(trim(p_challenge), ''), v_room.name), v_room.default_stake, 'Open Challenge'
+    v_room.id, auth.uid(), 'member', v_next_seat, coalesce(nullif(trim(p_challenge), ''), v_room.name), 0, 'Open Challenge', false
   )
   on conflict (room_id, user_id) do nothing;
 
   return v_room.id;
+end;
+$$;
+
+-- Start or resume the synchronized room timer (clears pause votes)
+create or replace function public.start_or_resume_room_timer(p_room_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_room public.rooms%rowtype;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+
+  if not public.is_room_member(p_room_id) then
+    raise exception 'Join this room before controlling the shared timer';
+  end if;
+
+  select * into v_room from public.rooms where id = p_room_id for update;
+  if not found then
+    raise exception 'Room not found';
+  end if;
+
+  update public.room_members
+  set pause_voted = false
+  where room_id = p_room_id;
+
+  if not v_room.timer_running then
+    update public.rooms
+    set timer_running = true,
+        timer_started_at = now(),
+        updated_at = now()
+    where id = p_room_id
+    returning * into v_room;
+  end if;
+
+  return jsonb_build_object(
+    'timer_running', v_room.timer_running,
+    'timer_started_at', v_room.timer_started_at,
+    'timer_accumulated_seconds', v_room.timer_accumulated_seconds,
+    'timer_target_seconds', v_room.timer_target_seconds
+  );
+end;
+$$;
+
+-- Vote to pause the room timer; pauses ONLY when ALL active members vote yes
+create or replace function public.vote_room_pause(p_room_id uuid, p_vote boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_room public.rooms%rowtype;
+  v_total integer;
+  v_yes integer;
+  v_elapsed integer;
+  v_paused boolean := false;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+
+  if not public.is_room_member(p_room_id) then
+    raise exception 'Join this room to vote on pausing';
+  end if;
+
+  select * into v_room from public.rooms where id = p_room_id for update;
+  if not found then
+    raise exception 'Room not found';
+  end if;
+
+  update public.room_members
+  set pause_voted = coalesce(p_vote, false)
+  where room_id = p_room_id and user_id = auth.uid();
+
+  select count(*), count(*) filter (where pause_voted = true)
+  into v_total, v_yes
+  from public.room_members
+  where room_id = p_room_id;
+
+  if v_total > 0 and v_yes = v_total and v_room.timer_running then
+    v_elapsed := v_room.timer_accumulated_seconds;
+    if v_room.timer_started_at is not null then
+      v_elapsed := v_elapsed + greatest(0, floor(extract(epoch from (now() - v_room.timer_started_at)))::integer);
+    end if;
+
+    update public.rooms
+    set timer_running = false,
+        timer_accumulated_seconds = least(v_room.timer_target_seconds, v_elapsed),
+        timer_started_at = null,
+        updated_at = now()
+    where id = p_room_id
+    returning * into v_room;
+
+    update public.room_members
+    set pause_voted = false
+    where room_id = p_room_id;
+
+    v_paused := true;
+  end if;
+
+  return jsonb_build_object(
+    'paused', v_paused,
+    'yes_votes', v_yes,
+    'total_members', v_total,
+    'timer_running', v_room.timer_running
+  );
+end;
+$$;
+
+-- Extend shared room timer target cleanly
+create or replace function public.extend_room_timer(p_room_id uuid, p_extra_seconds integer)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_room public.rooms%rowtype;
+  v_extra integer;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+
+  if not public.is_room_member(p_room_id) then
+    raise exception 'Join this room to extend the timer';
+  end if;
+
+  v_extra := greatest(60, least(7200, coalesce(p_extra_seconds, 300)));
+
+  update public.rooms
+  set timer_target_seconds = timer_target_seconds + v_extra,
+      duration_minutes = ceil((timer_target_seconds + v_extra) / 60.0)::integer,
+      updated_at = now()
+  where id = p_room_id
+  returning * into v_room;
+
+  return jsonb_build_object(
+    'timer_target_seconds', v_room.timer_target_seconds,
+    'duration_minutes', v_room.duration_minutes
+  );
+end;
+$$;
+
+-- Reset shared room timer back to 00:00
+create or replace function public.reset_room_timer(p_room_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+
+  if not public.is_room_member(p_room_id) then
+    raise exception 'Join this room to reset the timer';
+  end if;
+
+  update public.rooms
+  set timer_running = false,
+      timer_started_at = null,
+      timer_accumulated_seconds = 0,
+      updated_at = now()
+  where id = p_room_id;
+
+  update public.room_members
+  set pause_voted = false
+  where room_id = p_room_id;
 end;
 $$;
 
@@ -457,6 +653,19 @@ create policy "Users can leave or hosts can remove room members"
       where r.id = room_members.room_id and r.creator_id = auth.uid()
     )
   );
+
+-- Enable Supabase Realtime on rooms and room_members for live synced timers & pause voting
+do $$
+begin
+  alter publication supabase_realtime add table public.rooms;
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter publication supabase_realtime add table public.room_members;
+exception when duplicate_object then null;
+end $$;
 
 -- =============================================================================
 -- Collision-safe handle_new_user trigger function

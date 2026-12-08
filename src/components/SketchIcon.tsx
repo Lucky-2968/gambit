@@ -4,6 +4,7 @@ export type SketchIconName =
   | 'ac_unit'
   | 'add'
   | 'add_card'
+  | 'add_circle'
   | 'apps'
   | 'architecture'
   | 'arrow_back'
@@ -21,6 +22,7 @@ export type SketchIconName =
   | 'confirmation_number'
   | 'content_copy'
   | 'dark_mode'
+  | 'delete'
   | 'delete_sweep'
   | 'diamond'
   | 'drag_indicator'
@@ -43,11 +45,14 @@ export type SketchIconName =
   | 'logout'
   | 'meeting_room'
   | 'notifications'
+  | 'notifications_active'
+  | 'pause'
   | 'person'
   | 'person_add'
   | 'person_remove'
   | 'photo_camera'
   | 'play_arrow'
+  | 'psychology'
   | 'public'
   | 'receipt_long'
   | 'restart_alt'
@@ -63,8 +68,10 @@ export type SketchIconName =
   | 'trophy'
   | 'tune'
   | 'undo'
+  | 'upload'
   | 'verified'
   | 'verified_user'
+  | 'videocam'
   | 'visibility'
   | 'visibility_off'
   | 'water_drop';
@@ -655,6 +662,68 @@ function renderGlyph(name: string): React.ReactNode {
         <>
           <path d="M8.5 8.5Q13.2 8.2 17.8 8.5Q18.1 13.8 17.8 19Q13.2 19.3 8.5 19Q8.2 13.8 8.5 8.5" />
           <path d="M6.2 15.6Q5.8 10.5 6.2 5.4Q10.8 5.1 15.4 5.4" />
+        </>
+      );
+
+    case 'pause':
+      return (
+        <>
+          <path d="M9.1 6.2Q8.9 12 9.1 17.8" />
+          <path d="M14.9 6.2Q15.1 12 14.9 17.8" />
+        </>
+      );
+
+    case 'videocam':
+      return (
+        <>
+          <path d="M4.6 7.4Q10 7 15.2 7.4Q15.5 12 15.2 16.6Q10 17 4.6 16.6Q4.3 12 4.6 7.4" />
+          <path d="M15.4 10.3L19.4 7.8Q19.7 12 19.4 16.2L15.4 13.7" />
+        </>
+      );
+
+    case 'upload':
+      return (
+        <>
+          <path d="M12 15.8Q11.8 10.8 12 5.6" />
+          <path d="M8.1 9.5Q10.1 7.4 12 5.4Q13.9 7.4 15.9 9.5" />
+          <path d="M5.2 15.5L5.4 18.4Q12 18.8 18.6 18.4L18.8 15.5" />
+        </>
+      );
+
+    case 'delete':
+      return (
+        <>
+          <path d="M5.4 7.6Q12 7.2 18.6 7.6" />
+          <path d="M9.2 7.4L9.6 5.2Q12 4.9 14.4 5.2L14.8 7.4" />
+          <path d="M7.3 7.8Q7.6 13.2 7.9 18.4Q12 18.9 16.1 18.4Q16.4 13.2 16.7 7.8" />
+          <path d="M10.4 10.8L10.5 15.5M13.6 10.8L13.5 15.5" />
+        </>
+      );
+
+    case 'add_circle':
+      return (
+        <>
+          <path d="M12 5C15.9 5 19 8.1 19 12C19 15.9 15.9 19 12 19C8.1 19 5 15.9 5 12C5 8.5 7.6 5.4 11 5.1" />
+          <path d="M12 8.4L12 15.6M8.4 12L15.6 12" />
+        </>
+      );
+
+    case 'notifications_active':
+      return (
+        <>
+          <path d="M12 4.3L12 5.4" />
+          <path d="M7.3 15.8Q7.4 11.1 7.8 9.3C8.4 6.9 10.1 5.6 12 5.6C13.9 5.6 15.6 6.9 16.2 9.3Q16.6 11.1 16.7 15.8" />
+          <path d="M5.4 16.2Q12 16.8 18.6 16.2" />
+          <path d="M10.4 18.5Q12 20.1 13.6 18.5" />
+          <path d="M4.6 8.6Q5.2 6.8 6.6 5.8M19.4 8.6Q18.8 6.8 17.4 5.8" />
+        </>
+      );
+
+    case 'psychology':
+      return (
+        <>
+          <path d="M8.5 19L8.7 15.6C6.4 14.5 5.4 11.9 6.1 9.3C6.8 6.6 9.4 4.8 12.4 5C15.4 5.2 17.7 7.6 17.9 10.6L19.1 12.6L17.4 13.4L17 16.5Q15.2 17.1 13.8 16.7L13.6 19" />
+          <path d="M10.2 10.1A1.6 1.6 0 1 1 13.4 10.1A1.6 1.6 0 1 1 10.2 10.1" />
         </>
       );
 

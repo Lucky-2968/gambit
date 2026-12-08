@@ -20,7 +20,7 @@ export const STARTER_BLUEPRINTS: BlueprintItem[] = [
     difficulty: 'Standard',
     durationMinutes: 45,
     defaultStake: 0,
-    trackType: 'Track 1 Live Camera Proof (EXIF + UTC)',
+    trackType: 'Track 1 Checkpoint & Sling Proof',
     completionRate: '74%',
     description:
       'Complete a 45-minute uninterrupted build or study block with start and completion checkpoint verification.',
@@ -32,8 +32,8 @@ export const STARTER_BLUEPRINTS: BlueprintItem[] = [
     eloRequirement: 1400,
     difficulty: 'Hard',
     durationMinutes: 60,
-    defaultStake: 250,
-    trackType: 'Track 1 Live Camera Proof (EXIF + UTC)',
+    defaultStake: 0,
+    trackType: 'Track 1 Checkpoint & Sling Proof',
     completionRate: '64%',
     description:
       'Implement Raft leader election, term monotonicity, and log replication with deterministic fault injection.',
@@ -45,8 +45,8 @@ export const STARTER_BLUEPRINTS: BlueprintItem[] = [
     eloRequirement: 1650,
     difficulty: 'Extreme',
     durationMinutes: 50,
-    defaultStake: 350,
-    trackType: 'Track 1 Live Camera Proof (EXIF + UTC)',
+    defaultStake: 0,
+    trackType: 'Track 1 Checkpoint & Sling Proof',
     completionRate: '58%',
     description:
       'Build a lock-free SPSC ring buffer with cache-line padding and verified acquire/release memory barriers.',
@@ -58,8 +58,8 @@ export const STARTER_BLUEPRINTS: BlueprintItem[] = [
     eloRequirement: 1900,
     difficulty: 'Mythic',
     durationMinutes: 90,
-    defaultStake: 500,
-    trackType: 'Track 1 Live Camera Proof (EXIF + UTC)',
+    defaultStake: 0,
+    trackType: 'Track 1 Checkpoint & Sling Proof',
     completionRate: '46%',
     description:
       'High-accountability ranked run requiring consecutive verified checkpoints and zero missed intervals.',
@@ -68,16 +68,16 @@ export const STARTER_BLUEPRINTS: BlueprintItem[] = [
 
 /**
  * Creates a completely fresh, clean starting Arena challenge for any authenticated or guest account.
- * Zero pre-elapsed time, zero fake stakes, zero hardcoded personas.
  */
 export function createFreshChallenge(level = 1, elo = 1000): Challenge {
   return {
     id: `chal-starter-${Date.now()}`,
     title: 'First Calibration Sprint',
-    category: 'TRACK 1 • FOCUS RUN',
-    ratingTier: `${elo} ELO • Placement`,
+    category: 'DEEP WORK',
+    ratingTier: `${elo} · Personal`,
     difficulty: 'Standard',
     levelBadge: `Level ${level} • Track 1 Ready`,
+    matchMode: 'personal',
     targetSeconds: 2700, // 45:00
     elapsedSeconds: 0,
     ghostPacePercent: 0,
@@ -86,7 +86,6 @@ export function createFreshChallenge(level = 1, elo = 1000): Challenge {
     isRunning: false,
     forfeited: false,
     checkpointsCount: 0,
-    matchMode: 'personal',
   };
 }
 

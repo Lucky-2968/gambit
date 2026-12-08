@@ -5,9 +5,13 @@ import {
   AuditEntry,
   BlueprintItem,
   Challenge,
+  ChessVerdict,
+  DifficultyTier,
   FriendshipRecord,
+  MatchMode,
   PublicProfileSummary,
   RoomSeat,
+  RunRecord,
   UserAccount,
 } from '../types';
 import { supabase } from './supabase';
@@ -16,6 +20,7 @@ export interface HydratedUserBundle {
   account: UserAccount;
   activeChallenge: Challenge | null;
   activeRunId: string | null;
+  runHistory: RunRecord[];
   auditEntries: AuditEntry[];
   customBlueprints: BlueprintItem[];
   friendships: FriendshipRecord[];
@@ -36,6 +41,72 @@ function isUuid(val: string | null | undefined): val is string {
   );
 }
 
+export function isSafeMediaUrl(url?: string | null): boolean {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  return (
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('blob:') ||
+    trimmed.startsWith('data:image/') ||
+    trimmed.startsWith('data:video/')
+  );
+}
+
+export async function uploadProofMediaFile(
+  userId: string,
+  file: File
+): Promise<{ url: string; mediaType: 'image' | 'video' } | null> {
+  const isVideo = file.type.startsWith('video/');
+  const isImage = file.type.startsWith('image/');
+  if (!isVideo && !isImage) return null;
+
+  const mediaType: 'image' | 'video' = isVideo ? 'video' : 'image';
+
+  // Attempt Supabase Storage upload first when user is authenticated
+  if (supabase && isUuid(userId)) {
+    try {
+      const ext = (file.name.split('.').pop() || (isVideo ? 'mp4' : 'jpg'))
+        .replace(/[^a-zA-Z0-9]/g, '')
+        .slice(0, 8);
+      const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+      const { error: uploadError } = await supabase.storage
+        .from('proof-media')
+        .upload(path, file, { upsert: false, contentType: file.type });
+
+      if (!uploadError) {
+        const { data } = supabase.storage.from('proof-media').getPublicUrl(path);
+        if (data?.publicUrl && isSafeMediaUrl(data.publicUrl)) {
+          return { url: data.publicUrl, mediaType };
+        }
+      }
+    } catch {
+      // Storage bucket may not exist yet — fall back cleanly to embedded/object URL
+    }
+  }
+
+  // Fallback 1: base64 Data URL for files <= 2.5 MB (persists safely across reloads in DB/state)
+  if (file.size <= 2.5 * 1024 * 1024) {
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('File read error'));
+        reader.readAsDataURL(file);
+      });
+      if (isSafeMediaUrl(dataUrl)) {
+        return { url: dataUrl, mediaType };
+      }
+    } catch {
+      // Fall through to object URL
+    }
+  }
+
+  // Fallback 2: session blob URL for larger local video/image previews
+  const blobUrl = URL.createObjectURL(file);
+  return { url: blobUrl, mediaType };
+}
+
 function formatUtcTimestamp(iso?: string): string {
   const date = iso ? new Date(iso) : new Date();
   if (Number.isNaN(date.getTime())) return 'UTC 00:00:00';
@@ -48,7 +119,6 @@ function formatUtcTimestamp(iso?: string): string {
 export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedUserBundle | null> {
   if (!supabase) return null;
 
-  // 1. Fetch or create user_profiles row
   let { data: profile, error: profileErr } = await supabase
     .from('user_profiles')
     .select('*')
@@ -102,7 +172,6 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
     }
 
     if (insertRes.error) {
-      // Another concurrent call or trigger may have inserted it; fetch once more
       const retry = await supabase
         .from('user_profiles')
         .select('*')
@@ -126,7 +195,6 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
       );
   }
 
-  // 2. Fetch savings_vault to reconcile wallet balance if needed
   const { data: vault } = await supabase
     .from('savings_vault')
     .select('available_balance, locked_stake')
@@ -164,13 +232,12 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
     tierLabel: deriveTierLabel(resolvedElo, resolvedLevel),
   };
 
-  // 3. Load runs & build active challenge + audit history
   const { data: runsRows } = await supabase
     .from('runs')
     .select('*')
     .eq('user_id', authUser.id)
     .order('created_at', { ascending: false })
-    .limit(100);
+    .limit(120);
 
   const runs = runsRows ?? [];
   const latestActiveRun = runs.find((r) => r.status === 'active') ?? null;
@@ -183,17 +250,63 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
         ratingTier: `${resolvedElo} · ${latestActiveRun.difficulty || 'Standard'}`,
         difficulty: latestActiveRun.difficulty || 'Standard',
         levelBadge: `Level ${account.level} · ${account.exp} EXP`,
+        matchMode: latestActiveRun.match_mode === 'online' ? 'online' : 'personal',
         targetSeconds: Number(latestActiveRun.target_seconds ?? 1500),
         elapsedSeconds: Number(latestActiveRun.elapsed_seconds ?? 0),
         ghostPacePercent: 75,
-        stakeAmount: Number(latestActiveRun.stake_amount ?? 100),
-        stakeLocked: Boolean(latestActiveRun.stake_locked),
+        stakeAmount:
+          latestActiveRun.match_mode === 'online'
+            ? 0
+            : Number(latestActiveRun.stake_amount ?? 0),
+        stakeLocked:
+          latestActiveRun.match_mode === 'online'
+            ? false
+            : Boolean(latestActiveRun.stake_locked),
         isRunning: false,
         forfeited: false,
         checkpointsCount: Number(latestActiveRun.checkpoints_count ?? 0),
-        matchMode: 'personal',
+        proofMediaUrl: isSafeMediaUrl(latestActiveRun.proof_media_url)
+          ? latestActiveRun.proof_media_url
+          : undefined,
+        proofMediaType:
+          latestActiveRun.proof_media_type === 'video'
+            ? 'video'
+            : latestActiveRun.proof_media_type === 'image'
+              ? 'image'
+              : undefined,
+        roomId: latestActiveRun.room_id ?? null,
       }
     : null;
+
+  const runHistory: RunRecord[] = runs
+    .filter((r) => r.status === 'completed' || r.status === 'forfeited' || r.status === 'active')
+    .map((r) => ({
+      id: r.id,
+      title: r.title,
+      category: r.category || 'DEEP WORK',
+      difficulty: r.difficulty || 'Standard',
+      matchMode: r.match_mode === 'online' ? 'online' : 'personal',
+      targetSeconds: Number(r.target_seconds ?? 1500),
+      elapsedSeconds: Number(r.elapsed_seconds ?? 0),
+      checkpointsCount: Number(r.checkpoints_count ?? 0),
+      status: r.status,
+      eloDelta: Number(r.elo_delta ?? 0),
+      honorDelta: Number(r.honor_delta ?? 0),
+      amountDelta: Number(r.amount_delta ?? 0),
+      verdict: (r.verdict as ChessVerdict | '') || '',
+      verdictBreakdown: r.verdict_breakdown || '',
+      forfeitReason: r.forfeit_reason || '',
+      forfeitAdvice: r.forfeit_advice || '',
+      retryReminderActive: Boolean(r.retry_reminder_active),
+      proofMediaUrl: isSafeMediaUrl(r.proof_media_url) ? r.proof_media_url : '',
+      proofMediaType:
+        r.proof_media_type === 'video'
+          ? 'video'
+          : r.proof_media_type === 'image'
+            ? 'image'
+            : '',
+      createdAt: r.created_at,
+    }));
 
   const auditEntries: AuditEntry[] = runs
     .filter((r) => Boolean(r.summary || r.event_type))
@@ -206,9 +319,21 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
       eloDelta: Number(r.elo_delta ?? 0),
       honorDelta: Number(r.honor_delta ?? 0),
       txHash: r.tx_hash || `0x${String(r.id).replace(/-/g, '').slice(0, 4).toUpperCase()}...SYNC`,
+      matchMode: r.match_mode === 'online' ? 'online' : 'personal',
+      verdict: (r.verdict as ChessVerdict | '') || '',
+      verdictBreakdown: r.verdict_breakdown || '',
+      forfeitReason: r.forfeit_reason || '',
+      forfeitAdvice: r.forfeit_advice || '',
+      retryReminderActive: Boolean(r.retry_reminder_active),
+      proofMediaUrl: isSafeMediaUrl(r.proof_media_url) ? r.proof_media_url : '',
+      proofMediaType:
+        r.proof_media_type === 'video'
+          ? 'video'
+          : r.proof_media_type === 'image'
+            ? 'image'
+            : '',
     }));
 
-  // 4. Load custom blueprints
   const { data: bpRows } = await supabase
     .from('blueprints')
     .select('*')
@@ -220,16 +345,15 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
     title: row.title,
     category: row.category,
     eloRequirement: Number(row.elo_requirement ?? 1000),
-    difficulty: (row.difficulty as BlueprintItem['difficulty']) || 'Standard',
+    difficulty: (row.difficulty as DifficultyTier) || 'Standard',
     durationMinutes: Number(row.duration_minutes ?? 45),
     defaultStake: Number(row.default_stake ?? 0),
-    trackType: row.track_type || 'Track 1 Checkpoint Proof (EXIF + UTC)',
+    trackType: row.track_type || 'Track 1 Checkpoint & Sling Proof',
     completionRate: row.completion_rate || '100%',
     description: row.description || '',
     isCustom: true,
   }));
 
-  // 5. Load friendships and rooms in parallel
   const [friendships, myRooms, publicRooms] = await Promise.all([
     fetchFriendshipsBundle(authUser.id),
     fetchMyRooms(authUser.id),
@@ -243,6 +367,7 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
     account,
     activeChallenge,
     activeRunId: latestActiveRun?.id ?? null,
+    runHistory,
     auditEntries,
     customBlueprints,
     friendships,
@@ -316,6 +441,7 @@ export async function insertRunInDb(
     title: string;
     category: string;
     difficulty: string;
+    matchMode?: MatchMode;
     targetSeconds: number;
     elapsedSeconds: number;
     stakeAmount: number;
@@ -331,9 +457,18 @@ export async function insertRunInDb(
     timestampUtc: string;
     blueprintId?: string | null;
     roomId?: string | null;
+    proofMediaUrl?: string;
+    proofMediaType?: 'image' | 'video' | '';
+    verdict?: ChessVerdict | '';
+    verdictBreakdown?: string;
+    forfeitReason?: string;
+    forfeitAdvice?: string;
+    retryReminderActive?: boolean;
   }
 ): Promise<string | null> {
   if (!supabase || !isUuid(userId)) return null;
+
+  const safeUrl = isSafeMediaUrl(params.proofMediaUrl) ? params.proofMediaUrl : '';
 
   const { data, error } = await supabase
     .from('runs')
@@ -344,10 +479,11 @@ export async function insertRunInDb(
       title: params.title,
       category: params.category,
       difficulty: params.difficulty,
+      match_mode: params.matchMode === 'online' ? 'online' : 'personal',
       target_seconds: Math.max(1, params.targetSeconds),
       elapsed_seconds: Math.max(0, params.elapsedSeconds),
-      stake_amount: Math.max(0, params.stakeAmount),
-      stake_locked: params.stakeLocked,
+      stake_amount: params.matchMode === 'online' ? 0 : Math.max(0, params.stakeAmount),
+      stake_locked: params.matchMode === 'online' ? false : params.stakeLocked,
       checkpoints_count: Math.max(0, params.checkpointsCount),
       status: params.status,
       event_type: params.eventType,
@@ -357,6 +493,13 @@ export async function insertRunInDb(
       honor_delta: params.honorDelta,
       tx_hash: params.txHash,
       timestamp_utc: params.timestampUtc,
+      proof_media_url: safeUrl,
+      proof_media_type: params.proofMediaType ?? '',
+      verdict: params.verdict ?? '',
+      verdict_breakdown: params.verdictBreakdown ?? '',
+      forfeit_reason: params.forfeitReason ?? '',
+      forfeit_advice: params.forfeitAdvice ?? '',
+      retry_reminder_active: Boolean(params.retryReminderActive),
     })
     .select('id')
     .single();
@@ -372,15 +515,24 @@ export async function updateRunInDb(
   runId: string | null,
   userId: string,
   patch: {
+    targetSeconds?: number;
     elapsedSeconds?: number;
     stakeAmount?: number;
     stakeLocked?: boolean;
     checkpointsCount?: number;
     status?: 'active' | 'completed' | 'forfeited' | 'audit';
+    eventType?: AuditEntry['type'];
     summary?: string;
     amountDelta?: number;
     eloDelta?: number;
     honorDelta?: number;
+    proofMediaUrl?: string;
+    proofMediaType?: 'image' | 'video' | '';
+    verdict?: ChessVerdict | '';
+    verdictBreakdown?: string;
+    forfeitReason?: string;
+    forfeitAdvice?: string;
+    retryReminderActive?: boolean;
   }
 ): Promise<void> {
   if (!supabase || !isUuid(runId) || !isUuid(userId)) return;
@@ -388,15 +540,30 @@ export async function updateRunInDb(
   const updatePayload: Record<string, unknown> = {
     updated_at: new Date().toISOString(),
   };
-  if (patch.elapsedSeconds !== undefined) updatePayload.elapsed_seconds = patch.elapsedSeconds;
-  if (patch.stakeAmount !== undefined) updatePayload.stake_amount = patch.stakeAmount;
+  if (patch.targetSeconds !== undefined) updatePayload.target_seconds = Math.max(1, patch.targetSeconds);
+  if (patch.elapsedSeconds !== undefined) updatePayload.elapsed_seconds = Math.max(0, patch.elapsedSeconds);
+  if (patch.stakeAmount !== undefined) updatePayload.stake_amount = Math.max(0, patch.stakeAmount);
   if (patch.stakeLocked !== undefined) updatePayload.stake_locked = patch.stakeLocked;
-  if (patch.checkpointsCount !== undefined) updatePayload.checkpoints_count = patch.checkpointsCount;
+  if (patch.checkpointsCount !== undefined) updatePayload.checkpoints_count = Math.max(0, patch.checkpointsCount);
   if (patch.status !== undefined) updatePayload.status = patch.status;
+  if (patch.eventType !== undefined) updatePayload.event_type = patch.eventType;
   if (patch.summary !== undefined) updatePayload.summary = patch.summary;
   if (patch.amountDelta !== undefined) updatePayload.amount_delta = patch.amountDelta;
   if (patch.eloDelta !== undefined) updatePayload.elo_delta = patch.eloDelta;
   if (patch.honorDelta !== undefined) updatePayload.honor_delta = patch.honorDelta;
+  if (patch.proofMediaUrl !== undefined) {
+    updatePayload.proof_media_url = isSafeMediaUrl(patch.proofMediaUrl)
+      ? patch.proofMediaUrl
+      : '';
+  }
+  if (patch.proofMediaType !== undefined) updatePayload.proof_media_type = patch.proofMediaType;
+  if (patch.verdict !== undefined) updatePayload.verdict = patch.verdict;
+  if (patch.verdictBreakdown !== undefined) updatePayload.verdict_breakdown = patch.verdictBreakdown;
+  if (patch.forfeitReason !== undefined) updatePayload.forfeit_reason = patch.forfeitReason;
+  if (patch.forfeitAdvice !== undefined) updatePayload.forfeit_advice = patch.forfeitAdvice;
+  if (patch.retryReminderActive !== undefined) {
+    updatePayload.retry_reminder_active = patch.retryReminderActive;
+  }
 
   const { error } = await supabase
     .from('runs')
@@ -407,6 +574,25 @@ export async function updateRunInDb(
   if (error) {
     console.error('Failed updating run:', error);
   }
+}
+
+export async function deleteRunInDb(
+  runId: string,
+  userId: string
+): Promise<boolean> {
+  if (!supabase || !isUuid(runId) || !isUuid(userId)) return false;
+
+  const { error } = await supabase
+    .from('runs')
+    .delete()
+    .eq('id', runId)
+    .eq('user_id', userId);
+
+  if (error) {
+    console.error('Failed deleting run:', error);
+    return false;
+  }
+  return true;
 }
 
 export async function insertBlueprintInDb(
@@ -424,7 +610,7 @@ export async function insertBlueprintInDb(
       elo_requirement: bp.eloRequirement,
       difficulty: bp.difficulty,
       duration_minutes: bp.durationMinutes,
-      default_stake: bp.defaultStake,
+      default_stake: 0,
       track_type: bp.trackType,
       completion_rate: bp.completionRate,
       description: bp.description,
@@ -444,7 +630,7 @@ export async function insertBlueprintInDb(
     eloRequirement: Number(data.elo_requirement),
     difficulty: data.difficulty,
     durationMinutes: Number(data.duration_minutes),
-    defaultStake: Number(data.default_stake),
+    defaultStake: Number(data.default_stake ?? 0),
     trackType: data.track_type,
     completionRate: data.completion_rate,
     description: data.description,
@@ -564,7 +750,6 @@ export async function sendFriendRequestInDb(
     return { ok: false, error: 'You cannot add yourself.' };
   }
 
-  // Check if a relationship already exists in either direction
   const { data: existing } = await supabase
     .from('friendships')
     .select('*')
@@ -632,8 +817,37 @@ export async function removeFriendshipInDb(
 }
 
 // =============================================================================
-// Public & Private Arena Rooms
+// Public & Private Arena Rooms (Synced Timers + Unanimous Pause + Ranked Standings)
 // =============================================================================
+
+function mapRoomRow(
+  r: any,
+  memberCount: number,
+  isMember: boolean
+): ArenaRoom {
+  const durationMinutes = Number(r.duration_minutes ?? 45);
+  return {
+    id: r.id,
+    code: r.code,
+    name: r.name,
+    description: r.description || '',
+    category: r.category || 'DEEP WORK',
+    difficulty: (r.difficulty as DifficultyTier) || 'Hard',
+    durationMinutes,
+    defaultStake: 0,
+    eloFloor: Number(r.elo_floor ?? 1000),
+    maxSeats: Number(r.max_seats ?? 10),
+    isPublic: Boolean(r.is_public),
+    creatorId: r.creator_id,
+    memberCount,
+    isMember,
+    timerStartedAt: r.timer_started_at ?? null,
+    timerAccumulatedSeconds: Number(r.timer_accumulated_seconds ?? 0),
+    timerRunning: Boolean(r.timer_running),
+    timerTargetSeconds: Number(r.timer_target_seconds ?? Math.max(300, durationMinutes * 60)),
+    createdAt: r.created_at,
+  };
+}
 
 async function enrichRoomsWithMembers(
   rooms: any[],
@@ -657,23 +871,23 @@ async function enrichRoomsWithMembers(
     }
   }
 
-  return rooms.map((r) => ({
-    id: r.id,
-    code: r.code,
-    name: r.name,
-    description: r.description || '',
-    category: r.category || 'DEEP WORK',
-    difficulty: r.difficulty || 'Hard',
-    durationMinutes: Number(r.duration_minutes ?? 45),
-    defaultStake: Number(r.default_stake ?? 100),
-    eloFloor: Number(r.elo_floor ?? 1000),
-    maxSeats: Number(r.max_seats ?? 10),
-    isPublic: Boolean(r.is_public),
-    creatorId: r.creator_id,
-    memberCount: countMap.get(r.id) ?? 0,
-    isMember: memberSet.has(r.id),
-    createdAt: r.created_at,
-  }));
+  return rooms.map((r) => mapRoomRow(r, countMap.get(r.id) ?? 0, memberSet.has(r.id)));
+}
+
+export async function fetchRoomById(
+  roomId: string,
+  currentUserId: string
+): Promise<ArenaRoom | null> {
+  if (!supabase || !isUuid(roomId)) return null;
+  const { data, error } = await supabase
+    .from('rooms')
+    .select('*')
+    .eq('id', roomId)
+    .maybeSingle();
+
+  if (error || !data) return null;
+  const enriched = await enrichRoomsWithMembers([data], currentUserId);
+  return enriched[0] ?? null;
 }
 
 export async function fetchPublicRooms(
@@ -740,9 +954,8 @@ export async function fetchRoomSeats(roomId: string): Promise<RoomSeat[]> {
 
   const { data: members, error } = await supabase
     .from('room_members')
-    .select('user_id, seat_number, active_challenge, stake_amount, status')
-    .eq('room_id', roomId)
-    .order('seat_number', { ascending: true });
+    .select('user_id, role, seat_number, active_challenge, status, pause_voted')
+    .eq('room_id', roomId);
 
   if (error || !members || members.length === 0) return [];
 
@@ -757,22 +970,37 @@ export async function fetchRoomSeats(roomId: string): Promise<RoomSeat[]> {
     profileMap.set(p.id, p);
   }
 
-  return members.map((m) => {
-    const p = profileMap.get(m.user_id);
-    const username = p?.username || 'competitor';
-    return {
-      seatNumber: Number(m.seat_number),
-      userId: m.user_id,
-      handle: `@${username}`,
-      name: p?.display_name || username,
-      elo: Number(p?.elo ?? 1000),
-      honor: Number(p?.honor ?? 100),
-      accuracy: Number(p?.accuracy ?? 100),
-      activeChallenge: m.active_challenge || 'Calibration Sprint',
-      isOnlineMatch: true,
-      status: (m.status as RoomSeat['status']) || 'Open Challenge',
-    };
-  });
+  // Sort by Player Stats: ELO DESC, then Honor DESC, then Accuracy DESC
+  const mapped: RoomSeat[] = members
+    .map((m) => {
+      const p = profileMap.get(m.user_id);
+      const username = p?.username || 'competitor';
+      return {
+        seatNumber: Number(m.seat_number),
+        userId: m.user_id,
+        handle: `@${username}`,
+        name: p?.display_name || username,
+        elo: Number(p?.elo ?? 1000),
+        honor: Number(p?.honor ?? 100),
+        accuracy: Number(p?.accuracy ?? 100),
+        pauseVoted: Boolean(m.pause_voted),
+        role: (m.role === 'host' ? 'host' : 'member') as 'host' | 'member',
+        activeChallenge: m.active_challenge || 'Calibration Sprint',
+        status: (m.status as RoomSeat['status']) || 'Open Challenge',
+      };
+    })
+    .sort((a, b) => {
+      if (b.elo !== a.elo) return b.elo - a.elo;
+      if (b.honor !== a.honor) return b.honor - a.honor;
+      if (b.accuracy !== a.accuracy) return b.accuracy - a.accuracy;
+      return a.seatNumber - b.seatNumber;
+    })
+    .map((seat, idx) => ({
+      ...seat,
+      rank: idx + 1,
+    }));
+
+  return mapped;
 }
 
 function generateRoomCode(): string {
@@ -789,9 +1017,8 @@ export async function createRoomInDb(params: {
   name: string;
   description: string;
   category: string;
-  difficulty: 'Standard' | 'Hard' | 'Extreme' | 'Mythic';
+  difficulty: DifficultyTier;
   durationMinutes: number;
-  defaultStake: number;
   eloFloor: number;
   maxSeats: number;
   isPublic: boolean;
@@ -803,6 +1030,7 @@ export async function createRoomInDb(params: {
 
   let roomRow: any = null;
   let lastError: string | undefined;
+  const safeMinutes = Math.max(5, params.durationMinutes);
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const code = generateRoomCode();
@@ -814,12 +1042,16 @@ export async function createRoomInDb(params: {
         description: params.description.trim(),
         category: params.category.trim().toUpperCase() || 'DEEP WORK',
         difficulty: params.difficulty,
-        duration_minutes: Math.max(5, params.durationMinutes),
-        default_stake: Math.max(0, params.defaultStake),
+        duration_minutes: safeMinutes,
+        default_stake: 0,
         elo_floor: Math.max(0, params.eloFloor),
         max_seats: Math.min(50, Math.max(2, params.maxSeats)),
         is_public: params.isPublic,
         creator_id: params.creator.id,
+        timer_started_at: null,
+        timer_accumulated_seconds: 0,
+        timer_running: false,
+        timer_target_seconds: safeMinutes * 60,
       })
       .select('*')
       .single();
@@ -842,8 +1074,9 @@ export async function createRoomInDb(params: {
     role: 'host',
     seat_number: 1,
     active_challenge: params.activeChallengeTitle || roomRow.name,
-    stake_amount: roomRow.default_stake,
+    stake_amount: 0,
     status: 'Open Challenge',
+    pause_voted: false,
   });
 
   if (memberErr) {
@@ -851,23 +1084,7 @@ export async function createRoomInDb(params: {
   }
 
   return {
-    room: {
-      id: roomRow.id,
-      code: roomRow.code,
-      name: roomRow.name,
-      description: roomRow.description || '',
-      category: roomRow.category,
-      difficulty: roomRow.difficulty,
-      durationMinutes: Number(roomRow.duration_minutes),
-      defaultStake: Number(roomRow.default_stake),
-      eloFloor: Number(roomRow.elo_floor),
-      maxSeats: Number(roomRow.max_seats),
-      isPublic: Boolean(roomRow.is_public),
-      creatorId: roomRow.creator_id,
-      memberCount: 1,
-      isMember: true,
-      createdAt: roomRow.created_at,
-    },
+    room: mapRoomRow(roomRow, 1, true),
   };
 }
 
@@ -914,8 +1131,9 @@ export async function joinPublicRoomInDb(
     role: 'member',
     seat_number: maxSeat + 1,
     active_challenge: activeChallengeTitle || room.name,
-    stake_amount: room.defaultStake,
+    stake_amount: 0,
     status: 'Open Challenge',
+    pause_voted: false,
   });
 
   if (error) {
@@ -961,4 +1179,93 @@ export async function leaveRoomInDb(
     .eq('user_id', userId);
 
   return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+export async function startOrResumeRoomTimerInDb(
+  roomId: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase || !isUuid(roomId)) return { ok: false, error: 'Invalid room.' };
+
+  const { error } = await supabase.rpc('start_or_resume_room_timer', {
+    p_room_id: roomId,
+  });
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+export async function voteRoomPauseInDb(
+  roomId: string,
+  vote: boolean
+): Promise<{
+  ok: boolean;
+  paused?: boolean;
+  yesVotes?: number;
+  totalMembers?: number;
+  timerRunning?: boolean;
+  error?: string;
+}> {
+  if (!supabase || !isUuid(roomId)) return { ok: false, error: 'Invalid room.' };
+
+  const { data, error } = await supabase.rpc('vote_room_pause', {
+    p_room_id: roomId,
+    p_vote: vote,
+  });
+  if (error) return { ok: false, error: error.message };
+  const payload = (data || {}) as Record<string, unknown>;
+  return {
+    ok: true,
+    paused: Boolean(payload.paused),
+    yesVotes: Number(payload.yes_votes ?? 0),
+    totalMembers: Number(payload.total_members ?? 0),
+    timerRunning: Boolean(payload.timer_running),
+  };
+}
+
+export async function extendRoomTimerInDb(
+  roomId: string,
+  extraSeconds: number
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase || !isUuid(roomId)) return { ok: false, error: 'Invalid room.' };
+
+  const { error } = await supabase.rpc('extend_room_timer', {
+    p_room_id: roomId,
+    p_extra_seconds: extraSeconds,
+  });
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+export async function resetRoomTimerInDb(
+  roomId: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase || !isUuid(roomId)) return { ok: false, error: 'Invalid room.' };
+
+  const { error } = await supabase.rpc('reset_room_timer', {
+    p_room_id: roomId,
+  });
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+export function subscribeToRoom(
+  roomId: string,
+  onRoomChange: () => void
+): () => void {
+  const client = supabase;
+  if (!client || !isUuid(roomId)) return () => {};
+
+  const channel = client
+    .channel(`room-sync-${roomId}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${roomId}` },
+      onRoomChange
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'room_members', filter: `room_id=eq.${roomId}` },
+      onRoomChange
+    )
+    .subscribe();
+
+  return () => {
+    void client.removeChannel(channel);
+  };
 }

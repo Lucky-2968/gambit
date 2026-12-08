@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { formatDurationShort } from '../lib/difficulty';
 import {
   AuditEntry,
   BlueprintItem,
@@ -8,6 +9,7 @@ import {
   ReviewSubmission,
   RoomInvite,
   RoomSeat,
+  RunRecord,
   ThemeMode,
 } from '../types';
 import CardNav, { CardNavItem } from './reactbits/CardNav';
@@ -18,6 +20,7 @@ interface DashboardViewProps {
   glassStyle: GlassStyle;
   tierLabel: string;
   challenge: Challenge;
+  hasActiveRun: boolean;
   elo: number;
   honor: number;
   accuracy: number;
@@ -27,9 +30,13 @@ interface DashboardViewProps {
   blueprints: BlueprintItem[];
   reviews: ReviewSubmission[];
   invites: RoomInvite[];
+  incomingFriendRequestsCount: number;
+  forfeitReminders: RunRecord[];
   auditEntries: AuditEntry[];
   onNavigateTab: (tab: NavTab) => void;
   onOpenNewChallenge: () => void;
+  onRetryRun: (run: RunRecord) => void;
+  onDeleteForfeitRun: (runId: string) => void;
 }
 
 function formatTimer(seconds: number): string {
@@ -43,6 +50,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   glassStyle,
   tierLabel,
   challenge,
+  hasActiveRun,
   elo,
   honor,
   accuracy,
@@ -52,15 +60,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   blueprints,
   reviews,
   invites,
+  incomingFriendRequestsCount,
+  forfeitReminders,
   auditEntries,
   onNavigateTab,
   onOpenNewChallenge,
+  onRetryRun,
+  onDeleteForfeitRun,
 }) => {
   const progressPct = Math.min(
     100,
     Math.round((challenge.elapsedSeconds / Math.max(1, challenge.targetSeconds)) * 100)
   );
   const pendingInvitesCount = invites.filter((i) => i.status === 'pending').length;
+  const totalNotifications = pendingInvitesCount + incomingFriendRequestsCount;
   const pendingReviewsCount = reviews.filter((r) => r.status === 'pending').length;
   const featuredRooms = rooms.slice(0, 3);
   const latestAudit = auditEntries[0];
@@ -79,7 +92,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       },
       {
         label: 'Arena Floor',
-        description: 'Private Elo rooms, duels, and peer checkpoint verification.',
+        description: 'Synced online rooms, stats standings, and peer proof review.',
         links: [
           { label: 'Live Rooms', id: 'Rooms' },
           { label: 'Peer Review', id: 'Review' },
@@ -87,15 +100,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       },
       {
         label: 'Vault & Passes',
-        description: 'Room ticket invites, escrow ledger, and competitor profile.',
+        description: 'Friend requests, room tickets, personal vault, and profile.',
         links: [
-          { label: `Room Invites (${pendingInvitesCount})`, id: 'Notifications' },
-          { label: 'Escrow Audit', id: 'Audit' },
+          { label: `Notifications (${totalNotifications})`, id: 'Notifications' },
+          { label: 'Vault & Audit', id: 'Audit' },
           { label: 'Profile', id: 'Profile' },
         ],
       },
     ],
-    [pendingInvitesCount, theme]
+    [totalNotifications, theme]
   );
 
   return (
@@ -139,7 +152,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         >
           <div className="flex items-center justify-between">
             <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              ELO Rating
+              Online ELO Rating
             </span>
             <SketchIcon
               name="arrow_outward"
@@ -174,7 +187,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">/100</span>
           </p>
           <p className="mt-0.5 font-body text-body-sm text-success">
-            {accuracy}% EXIF accuracy
+            {accuracy}% proof accuracy
           </p>
         </button>
 
@@ -186,7 +199,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         >
           <div className="flex items-center justify-between">
             <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Wallet
+              Personal Vault
             </span>
             <SketchIcon
               name="arrow_outward"
@@ -197,7 +210,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             ₹{walletBalance.toLocaleString('en-IN')}
           </p>
           <p className="mt-0.5 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            {challenge.stakeLocked ? `₹${challenge.stakeAmount} locked` : 'No active lock'}
+            {challenge.matchMode === 'personal' && challenge.stakeLocked
+              ? `₹${challenge.stakeAmount} personal lock`
+              : 'Personal matches only'}
           </p>
         </button>
 
@@ -209,7 +224,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         >
           <div className="flex items-center justify-between">
             <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Room Invites
+              Notifications
             </span>
             <SketchIcon
               name="arrow_outward"
@@ -217,17 +232,70 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             />
           </div>
           <p className="mt-2 font-mono text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
-            {pendingInvitesCount}
+            {totalNotifications}
           </p>
           <p className="mt-0.5 font-body text-body-sm text-burnished-amber dark:text-dark-primary">
-            {pendingInvitesCount > 0 ? 'Tickets waiting to tear' : 'All invites handled'}
+            {incomingFriendRequestsCount} friend request{incomingFriendRequestsCount === 1 ? '' : 's'} •{' '}
+            {pendingInvitesCount} ticket{pendingInvitesCount === 1 ? '' : 's'}
           </p>
         </button>
       </div>
 
+      {/* Active Retry Reminders Strip (from saved forfeits) */}
+      {forfeitReminders.length > 0 && (
+        <div
+          data-glass-surface="card"
+          className="rounded-xl bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low/95 border border-terracotta/45 p-gutter-md flex flex-col gap-2.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-label text-label-sm uppercase tracking-wider text-terracotta">
+              <SketchIcon name="notifications_active" className="text-[16px]" />
+              <span>Retry Reminder ({forfeitReminders.length})</span>
+            </span>
+            <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Logged for reflection &amp; clean restart
+            </span>
+          </div>
+          {forfeitReminders.slice(0, 2).map((rem) => (
+            <div
+              key={rem.id}
+              className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                  {rem.title}{' '}
+                  <span className="font-mono text-[11px] text-terracotta">
+                    ({formatDurationShort(rem.elapsedSeconds)} / {formatDurationShort(rem.targetSeconds)})
+                  </span>
+                </p>
+                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-1">
+                  {rem.forfeitAdvice || rem.forfeitReason || 'Ready for a fresh, sustainable attempt.'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onDeleteForfeitRun(rem.id)}
+                  className="px-3 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-terracotta font-label text-label-sm cursor-pointer"
+                >
+                  Delete
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRetryRun(rem)}
+                  className="px-3.5 py-1 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer"
+                >
+                  Retry Run
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Main minimal two-column grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md">
-        {/* Left: Active Sprint + Quick Modules */}
+        {/* Left: Active Sprint / Configure Prompt + Quick Modules */}
         <div className="lg:col-span-7 flex flex-col gap-gutter-md">
           <button
             type="button"
@@ -239,12 +307,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="inline-flex items-center gap-2">
                 <span
                   className={`w-2 h-2 rounded-full ${
-                    challenge.isRunning ? 'bg-success' : 'bg-burnished-amber'
+                    hasActiveRun
+                      ? challenge.isRunning
+                        ? 'bg-success'
+                        : 'bg-burnished-amber'
+                      : 'bg-light-on-surface-variant/40'
                   }`}
                   aria-hidden="true"
                 />
                 <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Active Sprint • {challenge.ratingTier}
+                  {hasActiveRun
+                    ? `Active ${challenge.matchMode === 'online' ? 'Online Ranked' : 'Personal'} Sprint • ${challenge.difficulty}`
+                    : 'Arena Ready • Select Mode & Challenge'}
                 </span>
               </div>
               <span
@@ -252,7 +326,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 aria-label="Open Arena"
                 title="Open Arena"
               >
-                <span className="hidden sm:inline">Open Arena</span>
+                <span className="hidden sm:inline">
+                  {hasActiveRun ? 'Open Arena' : 'Configure Sprint'}
+                </span>
                 <SketchIcon
                   name="arrow_forward"
                   className="text-[16px] sm:text-[15px] group-hover:translate-x-0.5 transition-transform"
@@ -260,26 +336,44 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </span>
             </div>
 
-            <div className="mt-gutter-md flex flex-col sm:flex-row sm:items-end justify-between gap-gutter-sm">
-              <div className="min-w-0">
-                <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface truncate">
-                  {challenge.title}
-                </h2>
-                <p className="mt-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {challenge.category} • {challenge.checkpointsCount} checkpoints
-                </p>
-              </div>
-              <div className="font-mono text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums shrink-0">
-                {formatTimer(challenge.elapsedSeconds)}
-              </div>
-            </div>
+            {hasActiveRun ? (
+              <>
+                <div className="mt-gutter-md flex flex-col sm:flex-row sm:items-end justify-between gap-gutter-sm">
+                  <div className="min-w-0">
+                    <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface truncate">
+                      {challenge.title}
+                    </h2>
+                    <p className="mt-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      {challenge.category} • {challenge.checkpointsCount} checkpoints
+                    </p>
+                  </div>
+                  <div className="font-mono text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums shrink-0">
+                    {formatTimer(challenge.elapsedSeconds)}
+                  </div>
+                </div>
 
-            <div className="mt-gutter-md h-1.5 w-full rounded-full bg-light-surface-container dark:bg-dark-surface-container overflow-hidden">
-              <div
-                className="h-full rounded-full bg-burnished-amber dark:bg-dark-primary transition-all duration-300"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
+                <div className="mt-gutter-md h-1.5 w-full rounded-full bg-light-surface-container dark:bg-dark-surface-container overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-burnished-amber dark:bg-dark-primary transition-all duration-300"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="mt-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
+                <div>
+                  <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                    No Active Timer Running
+                  </h2>
+                  <p className="mt-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Open Arena to pick Personal (Vault ₹) or Online Ranked (Dynamic ELO), topic, and duration.
+                  </p>
+                </div>
+                <span className="px-4 py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm shrink-0">
+                  Select Challenge →
+                </span>
+              </div>
+            )}
           </button>
 
           {/* Compact 2-card row: Blueprints + Peer Review */}
@@ -303,7 +397,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {blueprints[0]?.title ?? 'Curated Sprints'}
               </p>
               <p className="mt-0.5 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {blueprints[0]?.durationMinutes ?? 90}m • {blueprints[0]?.difficulty ?? 'Extreme'}
+                {blueprints[0]?.durationMinutes ?? 45}m • {blueprints[0]?.difficulty ?? 'Standard'}
               </p>
             </button>
 
@@ -323,7 +417,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </span>
               </div>
               <p className="mt-2 font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
-                {reviews[0]?.challengeTitle ?? 'EXIF Proof Queue'}
+                {reviews[0]?.challengeTitle ?? 'Proof Queue'}
               </p>
               <p className="mt-0.5 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Verify peer checkpoints for +1 Honor
@@ -332,7 +426,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        {/* Right: Few Rooms + Latest Audit */}
+        {/* Right: Ranked Room Standings + Latest Audit */}
         <div className="lg:col-span-5 flex flex-col gap-gutter-md">
           <div
             data-glass-surface="card"
@@ -340,12 +434,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           >
             <div className="flex items-center justify-between">
               <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Arena Rooms {publicRoomsCount > 0 ? `• ${publicRoomsCount} Public` : ''}
+                Room Standings {publicRoomsCount > 0 ? `• ${publicRoomsCount} Public` : ''}
               </span>
               <button
                 type="button"
                 onClick={() => onNavigateTab('Rooms')}
-                aria-label={rooms.length > 0 ? `View all ${rooms.length} seats` : 'Open Rooms'}
+                aria-label={rooms.length > 0 ? `View all ${rooms.length} members` : 'Open Rooms'}
                 title={rooms.length > 0 ? `View all ${rooms.length}` : 'Open Rooms'}
                 className="inline-flex items-center gap-1 font-mono text-mono-sm text-burnished-amber dark:text-dark-primary hover:underline cursor-pointer"
               >
@@ -358,21 +452,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             {featuredRooms.length === 0 ? (
               <p className="py-3 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                No active room seats occupied yet. Create a room or search {publicRoomsCount > 0 ? `${publicRoomsCount} public cohorts` : 'public rooms'} to join.
+                No active room cohorts joined yet. Create a room or search{' '}
+                {publicRoomsCount > 0 ? `${publicRoomsCount} public cohorts` : 'public rooms'} to join.
               </p>
             ) : (
               <div className="flex flex-col divide-y divide-light-outline-variant/60 dark:divide-dark-outline-variant/60">
-                {featuredRooms.map((seat) => (
+                {featuredRooms.map((seat, idx) => (
                   <button
-                    key={seat.seatNumber}
+                    key={`${seat.userId || seat.seatNumber}-${seat.handle}`}
                     type="button"
                     onClick={() => onNavigateTab('Rooms')}
                     className="py-2.5 flex items-center justify-between gap-gutter-sm text-left hover:opacity-90 transition-opacity cursor-pointer group"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                          #{seat.seatNumber}
+                        <span className="font-mono text-mono-sm text-burnished-amber font-semibold">
+                          #{seat.rank ?? idx + 1}
                         </span>
                         <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface group-hover:text-burnished-amber dark:group-hover:text-dark-primary transition-colors">
                           {seat.handle}
@@ -382,12 +477,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         {seat.activeChallenge}
                       </p>
                     </div>
-                    <div className="shrink-0">
+                    <div className="shrink-0 text-right">
                       <span className="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                        {seat.honor} Honor • {seat.accuracy}%
+                        {seat.elo} ELO
                       </span>
                       <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                        {seat.elo} ELO
+                        {seat.honor} Honor • {seat.accuracy}%
                       </p>
                     </div>
                   </button>

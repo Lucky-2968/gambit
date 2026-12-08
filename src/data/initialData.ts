@@ -34,7 +34,10 @@ export function createFreshAccount(params: {
   mode: UserAccount['mode'];
 }): UserAccount {
   const cleanDisplay = params.displayName.trim() || 'Competitor';
-  const cleanUser = normalizeUsername(params.username || cleanDisplay, params.mode === 'guest' ? 'guest' : 'member');
+  const cleanUser = normalizeUsername(
+    params.username || cleanDisplay,
+    params.mode === 'guest' ? 'guest' : 'member'
+  );
   return {
     id: `usr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     displayName: cleanDisplay,
@@ -57,9 +60,10 @@ export function createFreshChallenge(account: UserAccount): Challenge {
     id: `chal-fresh-${Date.now()}`,
     title: 'First Focus Sprint',
     category: 'DEEP WORK',
-    ratingTier: `${account.elo} · Track 1 Ranked`,
+    ratingTier: `${account.elo} · Personal`,
     difficulty: 'Standard',
     levelBadge: `Level ${account.level} · ${account.exp} EXP`,
+    matchMode: 'personal',
     targetSeconds: 1500, // 25:00 starter sprint
     elapsedSeconds: 0,
     ghostPacePercent: 0,
@@ -68,7 +72,6 @@ export function createFreshChallenge(account: UserAccount): Challenge {
     isRunning: false,
     forfeited: false,
     checkpointsCount: 0,
-    matchMode: 'personal',
   };
 }
 
@@ -80,10 +83,11 @@ export const INITIAL_BLUEPRINTS: BlueprintItem[] = [
     eloRequirement: 1000,
     difficulty: 'Standard',
     durationMinutes: 45,
-    defaultStake: 200,
-    trackType: 'Track 1 Checkpoint Proof (EXIF + UTC)',
+    defaultStake: 0,
+    trackType: 'Track 1 Checkpoint & Sling Proof',
     completionRate: '74%',
-    description: 'Uninterrupted 45-minute build or study sprint with two timestamped progress checkpoints.',
+    description:
+      'Uninterrupted 45-minute build or study sprint with two timestamped progress checkpoints.',
   },
   {
     id: 'bp-02',
@@ -92,10 +96,11 @@ export const INITIAL_BLUEPRINTS: BlueprintItem[] = [
     eloRequirement: 1400,
     difficulty: 'Hard',
     durationMinutes: 60,
-    defaultStake: 350,
-    trackType: 'Track 1 Checkpoint Proof (EXIF + UTC)',
+    defaultStake: 0,
+    trackType: 'Track 1 Checkpoint & Sling Proof',
     completionRate: '61%',
-    description: 'Implement leader election and log replication invariants verified under partition replay.',
+    description:
+      'Implement leader election and log replication invariants verified under partition replay.',
   },
   {
     id: 'bp-03',
@@ -104,10 +109,11 @@ export const INITIAL_BLUEPRINTS: BlueprintItem[] = [
     eloRequirement: 1850,
     difficulty: 'Extreme',
     durationMinutes: 50,
-    defaultStake: 500,
-    trackType: 'Track 1 Checkpoint Proof (EXIF + UTC)',
+    defaultStake: 0,
+    trackType: 'Track 1 Checkpoint & Sling Proof',
     completionRate: '53%',
-    description: 'Lock-free SPSC ring buffer with cache-line padding and verified acquire/release barriers.',
+    description:
+      'Lock-free SPSC ring buffer with cache-line padding and verified acquire/release barriers.',
   },
   {
     id: 'bp-04',
@@ -116,10 +122,11 @@ export const INITIAL_BLUEPRINTS: BlueprintItem[] = [
     eloRequirement: 2000,
     difficulty: 'Mythic',
     durationMinutes: 60,
-    defaultStake: 750,
-    trackType: 'Track 1 Checkpoint Proof (EXIF + UTC)',
+    defaultStake: 0,
+    trackType: 'Track 1 Checkpoint & Sling Proof',
     completionRate: '44%',
-    description: 'Price-time priority matching engine benchmarked with deterministic event replay.',
+    description:
+      'Price-time priority matching engine benchmarked with deterministic event replay.',
   },
 ];
 
@@ -142,7 +149,6 @@ export const SAMPLE_ROOM_INVITES: RoomInvite[] = [
     hostName: 'Nora Chen',
     seatLabel: 'SEAT 02/08',
     eloFloor: 1000,
-    stakeAmount: 200,
     durationMinutes: 45,
     difficulty: 'Hard',
     expiresLabel: 'Expires in 2h 15m',
@@ -159,7 +165,6 @@ export const SAMPLE_ROOM_INVITES: RoomInvite[] = [
     hostName: 'Dev Kapoor',
     seatLabel: 'SEAT 04/08',
     eloFloor: 1200,
-    stakeAmount: 350,
     durationMinutes: 60,
     difficulty: 'Extreme',
     expiresLabel: 'Expires in 5h 00m',

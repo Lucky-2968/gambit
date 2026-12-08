@@ -1,10 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  calculateDifficultyAndElo,
+  formatDurationShort,
+  TOPIC_CATEGORIES,
+} from '../lib/difficulty';
+import { isSafeMediaUrl } from '../lib/gambitSupabase';
 import {
   ArenaRoom,
   AuditEntry,
   BlueprintItem,
+  DifficultyTier,
   ReviewSubmission,
   RoomSeat,
+  RunRecord,
   UserAccount,
 } from '../types';
 import StatusMark, { StatusMarkState } from './reactbits/StatusMark';
@@ -23,7 +31,7 @@ export const BlueprintsView: React.FC<BlueprintsViewProps> = ({
   onLaunchBlueprint,
   onOpenNewChallenge,
 }) => {
-  const [filter, setFilter] = useState<'All' | 'Hard' | 'Extreme' | 'Mythic'>('All');
+  const [filter, setFilter] = useState<'All' | 'Standard' | 'Hard' | 'Extreme' | 'Mythic'>('All');
 
   const filtered = blueprints.filter((bp) =>
     filter === 'All' ? true : bp.difficulty === filter
@@ -34,7 +42,7 @@ export const BlueprintsView: React.FC<BlueprintsViewProps> = ({
       <section className="flex flex-wrap items-end justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
           <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Verified Sprint Specifications • EXIF + UTC Locked
+            Verified Sprint Specifications • Flexible Checkpoint &amp; Sling Proof
           </span>
           <h1 className="font-display text-display-lg-mobile md:text-display-lg text-light-on-surface dark:text-dark-on-surface text-balance">
             Challenge Blueprints
@@ -46,6 +54,7 @@ export const BlueprintsView: React.FC<BlueprintsViewProps> = ({
             {(
               [
                 { id: 'All', icon: 'apps' },
+                { id: 'Standard', icon: 'schedule' },
                 { id: 'Hard', icon: 'bolt' },
                 { id: 'Extreme', icon: 'local_fire_department' },
                 { id: 'Mythic', icon: 'diamond' },
@@ -85,6 +94,7 @@ export const BlueprintsView: React.FC<BlueprintsViewProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
         {filtered.map((bp) => {
           const isActive = bp.title === activeTitle;
+          const dyn = calculateDifficultyAndElo(bp.category, bp.durationMinutes);
           return (
             <article
               key={bp.id}
@@ -93,10 +103,10 @@ export const BlueprintsView: React.FC<BlueprintsViewProps> = ({
               <div className="flex flex-col gap-gutter-sm">
                 <div className="flex items-center justify-between gap-gutter-sm">
                   <span className="font-mono text-mono-sm text-burnished-amber tabular-nums">
-                    {bp.eloRequirement} ELO • {bp.difficulty}
+                    {bp.eloRequirement} ELO Floor • {dyn.difficulty}
                   </span>
                   <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                    {bp.durationMinutes}m • ₹{bp.defaultStake}
+                    {bp.durationMinutes}m • +{dyn.eloReward} ELO (Online)
                   </span>
                 </div>
                 <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
@@ -140,6 +150,7 @@ export const BlueprintsView: React.FC<BlueprintsViewProps> = ({
 };
 
 interface RoomsViewProps {
+  currentUserId: string;
   currentUsername: string;
   userMode: UserAccount['mode'];
   userElo: number;
@@ -152,9 +163,8 @@ interface RoomsViewProps {
     name: string;
     description: string;
     category: string;
-    difficulty: 'Standard' | 'Hard' | 'Extreme' | 'Mythic';
+    difficulty: DifficultyTier;
     durationMinutes: number;
-    defaultStake: number;
     eloFloor: number;
     maxSeats: number;
     isPublic: boolean;
@@ -163,10 +173,14 @@ interface RoomsViewProps {
   onJoinPublicRoom: (room: ArenaRoom) => Promise<void>;
   onJoinRoomByCode: (code: string) => Promise<{ ok: boolean; error?: string }>;
   onLeaveRoom: (roomId: string) => Promise<void>;
-  onChallengeCompetitor: (seat: RoomSeat) => void;
+  onStartOrResumeRoomTimer: (roomId: string) => Promise<void>;
+  onVoteRoomPause: (roomId: string, vote: boolean) => Promise<void>;
+  onExtendRoomTimer: (roomId: string, extraMinutes: number) => Promise<void>;
+  onResetRoomTimer: (roomId: string) => Promise<void>;
 }
 
 export const RoomsView: React.FC<RoomsViewProps> = ({
+  currentUserId,
   currentUsername,
   userMode,
   userElo,
@@ -180,15 +194,16 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
   onJoinPublicRoom,
   onJoinRoomByCode,
   onLeaveRoom,
-  onChallengeCompetitor,
+  onStartOrResumeRoomTimer,
+  onVoteRoomPause,
+  onExtendRoomTimer,
+  onResetRoomTimer,
 }) => {
   const [createOpen, setCreateOpen] = useState(false);
   const [roomName, setRoomName] = useState('');
   const [roomDesc, setRoomDesc] = useState('');
   const [roomCategory, setRoomCategory] = useState('DEEP WORK');
-  const [roomDifficulty, setRoomDifficulty] = useState<'Standard' | 'Hard' | 'Extreme' | 'Mythic'>('Hard');
   const [roomDuration, setRoomDuration] = useState(45);
-  const [roomStake, setRoomStake] = useState(100);
   const [roomEloFloor, setRoomEloFloor] = useState(1000);
   const [roomMaxSeats, setRoomMaxSeats] = useState(10);
   const [roomIsPublic, setRoomIsPublic] = useState(true);
@@ -202,8 +217,58 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
   const [inviteCode, setInviteCode] = useState('');
   const [joiningCode, setJoiningCode] = useState(false);
   const [codeError, setCodeError] = useState<string | null>(null);
+  const [timerBusy, setTimerBusy] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const dynamicRoomCalc = useMemo(
+    () => calculateDifficultyAndElo(roomCategory, roomDuration),
+    [roomCategory, roomDuration]
+  );
 
   const activeRoom = myRooms.find((r) => r.id === activeRoomId) ?? null;
+
+  useEffect(() => {
+    if (!activeRoom?.timerRunning) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [activeRoom?.timerRunning]);
+
+  const syncedElapsedSeconds = useMemo(() => {
+    if (!activeRoom) return 0;
+    let total = activeRoom.timerAccumulatedSeconds;
+    if (activeRoom.timerRunning && activeRoom.timerStartedAt) {
+      const startedMs = Date.parse(activeRoom.timerStartedAt);
+      if (!Number.isNaN(startedMs)) {
+        total += Math.max(0, Math.floor((nowMs - startedMs) / 1000));
+      }
+    }
+    return Math.min(activeRoom.timerTargetSeconds, total);
+  }, [activeRoom, nowMs]);
+
+  const rankedSeats = useMemo(
+    () =>
+      [...seats].sort((a, b) => {
+        if (b.elo !== a.elo) return b.elo - a.elo;
+        if (b.honor !== a.honor) return b.honor - a.honor;
+        if (b.accuracy !== a.accuracy) return b.accuracy - a.accuracy;
+        return a.seatNumber - b.seatNumber;
+      }),
+    [seats]
+  );
+
+  const mySeat = useMemo(
+    () =>
+      rankedSeats.find(
+        (s) => s.userId === currentUserId || s.handle === `@${currentUsername}`
+      ) ?? null,
+    [currentUserId, currentUsername, rankedSeats]
+  );
+
+  const pauseYesCount = useMemo(
+    () => rankedSeats.filter((s) => s.pauseVoted).length,
+    [rankedSeats]
+  );
+  const remainingVotesToPause = Math.max(0, rankedSeats.length - pauseYesCount);
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -216,10 +281,9 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
     const res = await onCreateRoom({
       name: roomName.trim(),
       description: roomDesc.trim(),
-      category: roomCategory.trim() || 'DEEP WORK',
-      difficulty: roomDifficulty,
+      category: roomCategory.trim().toUpperCase() || 'DEEP WORK',
+      difficulty: dynamicRoomCalc.difficulty,
       durationMinutes: roomDuration,
-      defaultStake: roomStake,
       eloFloor: roomEloFloor,
       maxSeats: roomMaxSeats,
       isPublic: roomIsPublic,
@@ -261,12 +325,25 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
     setInviteCode('');
   };
 
+  const runTimerAction = async (fn: () => Promise<void>) => {
+    setTimerBusy(true);
+    await fn();
+    setTimerBusy(false);
+  };
+
+  const roomProgressPct = activeRoom
+    ? Math.min(
+        100,
+        Math.round((syncedElapsedSeconds / Math.max(1, activeRoom.timerTargetSeconds)) * 100)
+      )
+    : 0;
+
   return (
     <div className="flex flex-col gap-gutter-lg">
       <section className="flex flex-wrap items-end justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
           <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Public Cohorts &amp; Track 2 Private Elo Rooms
+            Ranked ELO Cohorts • Shared Synced Timer &amp; Unanimous Pause • Zero Money
           </span>
           <h1 className="font-display text-display-lg-mobile md:text-display-lg text-light-on-surface dark:text-dark-on-surface text-balance">
             Active Arena Rooms
@@ -275,7 +352,7 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
 
         <div className="flex flex-wrap items-center gap-gutter-sm">
           <span className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
-            {activeRoom ? `${seats.length}/${activeRoom.maxSeats} Seats` : `${myRooms.length} Joined`}
+            {activeRoom ? `${rankedSeats.length}/${activeRoom.maxSeats} Members` : `${myRooms.length} Joined`}
           </span>
           <button
             type="button"
@@ -297,10 +374,10 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-sm">
             <div>
               <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-                Create Arena Room
+                Create Online Ranked Room
               </h2>
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Host a public cohort open to search or an invite-only private Elo room.
+                Difficulty &amp; ELO reward scale automatically from topic weight and duration. Monetary stakes are disabled in Online Rooms.
               </p>
             </div>
             <div className="inline-flex p-1 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
@@ -356,9 +433,9 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
                 />
               </label>
 
-              <label className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1">
                 <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
-                  Category
+                  Topic / Category
                 </span>
                 <input
                   type="text"
@@ -367,7 +444,24 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
                   placeholder="TECH & ENGINEERING"
                   className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
                 />
-              </label>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {TOPIC_CATEGORIES.slice(0, 6).map((t) => (
+                <button
+                  key={t.label}
+                  type="button"
+                  onClick={() => setRoomCategory(t.label)}
+                  className={`px-2.5 py-1 rounded-full font-mono text-[10px] border cursor-pointer ${
+                    roomCategory.trim().toUpperCase() === t.label
+                      ? 'border-burnished-amber bg-burnished-amber/15 text-burnished-amber'
+                      : 'border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
             </div>
 
             <label className="flex flex-col gap-1">
@@ -378,54 +472,22 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
                 type="text"
                 value={roomDesc}
                 onChange={(e) => setRoomDesc(e.target.value)}
-                placeholder="45m deep focus blocks with live EXIF checkpoints."
+                placeholder="45m synced focus block with unanimous pause rule."
                 className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
               />
             </label>
 
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-gutter-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
               <label className="flex flex-col gap-1">
                 <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
-                  Difficulty
-                </span>
-                <select
-                  value={roomDifficulty}
-                  onChange={(e) =>
-                    setRoomDifficulty(e.target.value as 'Standard' | 'Hard' | 'Extreme' | 'Mythic')
-                  }
-                  className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-2.5 text-body-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
-                >
-                  <option value="Standard">Standard</option>
-                  <option value="Hard">Hard</option>
-                  <option value="Extreme">Extreme</option>
-                  <option value="Mythic">Mythic</option>
-                </select>
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
-                  Duration (m)
+                  Duration (minutes)
                 </span>
                 <input
                   type="number"
                   min={5}
                   max={240}
                   value={roomDuration}
-                  onChange={(e) => setRoomDuration(Number(e.target.value) || 45)}
-                  className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
-                  Stake (₹)
-                </span>
-                <input
-                  type="number"
-                  min={0}
-                  step={50}
-                  value={roomStake}
-                  onChange={(e) => setRoomStake(Math.max(0, Number(e.target.value) || 0))}
+                  onChange={(e) => setRoomDuration(Math.max(5, Number(e.target.value) || 45))}
                   className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
                 />
               </label>
@@ -446,7 +508,7 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
 
               <label className="flex flex-col gap-1">
                 <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
-                  Max Seats
+                  Max Members
                 </span>
                 <input
                   type="number"
@@ -457,6 +519,15 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
                   className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
                 />
               </label>
+            </div>
+
+            <div className="rounded-lg bg-burnished-amber/10 border border-burnished-amber/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-mono-sm">
+              <span className="text-burnished-amber font-semibold">
+                Calculated Tier: {dynamicRoomCalc.difficulty}
+              </span>
+              <span className="text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                +{dynamicRoomCalc.eloReward} / -{dynamicRoomCalc.eloPenalty} ELO • Ranked Only
+              </span>
             </div>
 
             <div className="flex items-center justify-between gap-2 pt-1">
@@ -487,7 +558,7 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
                 Public Rooms Directory
               </h2>
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Search live public cohorts by room name, category, or room code.
+                Search live ranked public cohorts by room name, topic, or room code.
               </p>
             </div>
             <span className="font-mono text-mono-sm text-burnished-amber dark:text-dark-primary tabular-nums">
@@ -528,6 +599,7 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
               {publicRooms.map((room) => {
                 const full = room.memberCount >= room.maxSeats;
                 const lockedByElo = userElo < room.eloFloor;
+                const dyn = calculateDifficultyAndElo(room.category, room.durationMinutes);
                 return (
                   <div
                     key={room.id}
@@ -539,14 +611,14 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
                           {room.code}
                         </span>
                         <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                          {room.memberCount}/{room.maxSeats} seats
+                          {room.memberCount}/{room.maxSeats} members
                         </span>
                       </div>
                       <h3 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate mt-1">
                         {room.name}
                       </h3>
                       <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                        {room.category} • {room.difficulty} • {room.durationMinutes}m • ₹{room.defaultStake}
+                        {room.category} • {dyn.difficulty} • {room.durationMinutes}m • +{dyn.eloReward} ELO
                       </p>
                       {room.description && (
                         <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-2">
@@ -570,7 +642,7 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
                               : 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
                           }`}
                         >
-                          {activeRoomId === room.id ? 'Viewing Seats' : 'Joined · Open'}
+                          {activeRoomId === room.id ? 'Viewing Room' : 'Joined · Open'}
                         </button>
                       ) : (
                         <button
@@ -606,7 +678,7 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
               Private Invite Code
             </h2>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Enter a private room&apos;s access code to claim a cohort seat.
+              Enter a private room&apos;s access code to join its synced timer &amp; standings.
             </p>
           </div>
 
@@ -680,25 +752,125 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
         </article>
       </div>
 
-      {/* Active Room Cohort Seats Table */}
+      {/* Active Room: Synchronized Shared Timer + Unanimous Pause Consensus + Ranked Standings */}
       <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-sm dark:shadow-none overflow-hidden">
         {activeRoom && (
-          <div className="px-gutter-lg py-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-2 bg-light-surface-container-low/60 dark:bg-dark-surface-container/60">
-            <div>
-              <span className="font-mono text-[11px] uppercase tracking-wider text-burnished-amber dark:text-dark-primary">
-                {activeRoom.isPublic ? 'Public Cohort' : 'Private Room'} • Code {activeRoom.code}
+          <div className="p-gutter-lg border-b border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md bg-light-surface-container-low/60 dark:bg-dark-surface-container/60">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="font-mono text-[11px] uppercase tracking-wider text-burnished-amber dark:text-dark-primary">
+                  {activeRoom.isPublic ? 'Public Cohort' : 'Private Room'} • Code {activeRoom.code} • Ranked by Player Stats
+                </span>
+                <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                  {activeRoom.name} — Live Synced Room &amp; Standings
+                </h2>
+              </div>
+              <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                {rankedSeats.length}/{activeRoom.maxSeats} Active
               </span>
-              <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-                {activeRoom.name} — Live Cohort Seats
-              </h2>
             </div>
-            <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-              {seats.length}/{activeRoom.maxSeats} Occupied
-            </span>
+
+            {/* Synchronized Room Timer & Unanimous Pause Panel */}
+            <div className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full ${
+                      activeRoom.timerRunning ? 'bg-success animate-pulse' : 'bg-burnished-amber'
+                    }`}
+                  />
+                  <div>
+                    <div className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      Synchronized Room Timer ({activeRoom.timerRunning ? 'Running Across Cohort' : 'Paused'})
+                    </div>
+                    <div className="font-mono text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                      {formatDurationShort(syncedElapsedSeconds)}{' '}
+                      <span className="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        / {formatDurationShort(activeRoom.timerTargetSeconds)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {!activeRoom.timerRunning ? (
+                    <button
+                      type="button"
+                      disabled={timerBusy || !activeRoom.isMember}
+                      onClick={() => runTimerAction(() => onStartOrResumeRoomTimer(activeRoom.id))}
+                      className="px-4 py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm inline-flex items-center gap-1.5 hover:opacity-95 cursor-pointer disabled:opacity-50"
+                    >
+                      <SketchIcon name="play_arrow" className="text-[16px]" />
+                      <span>{syncedElapsedSeconds > 0 ? 'Resume Shared Timer' : 'Start Shared Timer'}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={timerBusy || !activeRoom.isMember}
+                      onClick={() =>
+                        runTimerAction(() => onVoteRoomPause(activeRoom.id, !mySeat?.pauseVoted))
+                      }
+                      className={`px-4 py-2 rounded-full font-label text-label-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                        mySeat?.pauseVoted
+                          ? 'bg-burnished-amber/20 text-burnished-amber border border-burnished-amber/40'
+                          : 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
+                      }`}
+                    >
+                      <SketchIcon name="pause" className="text-[16px]" />
+                      <span>
+                        {mySeat?.pauseVoted
+                          ? `Pause Vote Cast (${pauseYesCount}/${rankedSeats.length})`
+                          : `Vote to Pause (${pauseYesCount}/${rankedSeats.length})`}
+                      </span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={timerBusy || !activeRoom.isMember}
+                    onClick={() => runTimerAction(() => onExtendRoomTimer(activeRoom.id, 5))}
+                    className="px-3 py-2 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[11px] text-light-on-surface dark:text-dark-on-surface hover:border-burnished-amber cursor-pointer disabled:opacity-50"
+                  >
+                    +5m
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={timerBusy || !activeRoom.isMember}
+                    onClick={() => runTimerAction(() => onResetRoomTimer(activeRoom.id))}
+                    className="px-3 py-2 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-terracotta cursor-pointer disabled:opacity-50"
+                  >
+                    Reset
+                  </button>
+                </div>
+              </div>
+
+              <div className="h-1.5 w-full rounded-full bg-light-surface-container dark:bg-dark-surface-container-high overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-burnished-amber transition-all duration-500"
+                  style={{ width: `${roomProgressPct}%` }}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                <span className="font-body text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {activeRoom.timerRunning
+                    ? remainingVotesToPause === 0
+                      ? 'Unanimous agreement reached — pausing shared timer...'
+                      : `Unanimous Pause Rule: needs ${remainingVotesToPause} more vote${
+                          remainingVotesToPause === 1 ? '' : 's'
+                        } (${pauseYesCount}/${rankedSeats.length} agreed).`
+                    : 'Shared timer is paused. Any member can start or resume the block.'}
+                </span>
+                <span className="font-mono text-[11px] text-burnished-amber tabular-nums">
+                  {roomProgressPct}% complete
+                </span>
+              </div>
+            </div>
           </div>
         )}
 
-        {seats.length === 0 ? (
+        {rankedSeats.length === 0 ? (
           <div className="p-gutter-xl text-center flex flex-col items-center gap-2">
             <SketchIcon
               name="groups"
@@ -708,7 +880,7 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
               No active room cohorts selected
             </p>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-md">
-              Create a room, join a public cohort above, or enter a private room invite code to occupy a seat.
+              Create a room, join a public cohort above, or enter a private room invite code to enter live standings.
             </p>
           </div>
         ) : (
@@ -717,7 +889,7 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
               <thead>
                 <tr className="border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container">
                   <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">
-                    Seat
+                    Standing
                   </th>
                   <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">
                     Competitor
@@ -726,54 +898,57 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
                     Active Challenge
                   </th>
                   <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase text-right">
-                    ELO / Honor
+                    ELO • Honor • Accuracy
                   </th>
                   <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase text-right">
-                    Stake
-                  </th>
-                  <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase text-right">
-                    Action
+                    Pause Consensus
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
-                {seats.map((seat) => {
-                  const isSelf = seat.handle === `@${currentUsername}`;
+                {rankedSeats.map((seat, idx) => {
+                  const isSelf =
+                    seat.userId === currentUserId || seat.handle === `@${currentUsername}`;
+                  const rank = seat.rank ?? idx + 1;
                   return (
                     <tr
-                      key={`${seat.seatNumber}-${seat.handle}`}
+                      key={`${seat.userId || seat.seatNumber}-${seat.handle}`}
                       className="hover:bg-light-surface-container-low/70 dark:hover:bg-dark-surface-container/60 transition-colors"
                     >
-                      <td className="py-gutter-md px-gutter-md font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap">
-                        #{seat.seatNumber}/{activeRoom?.maxSeats ?? 10}
+                      <td className="py-gutter-md px-gutter-md font-mono text-mono-md text-burnished-amber tabular-nums whitespace-nowrap font-semibold">
+                        #{rank}
                       </td>
                       <td className="py-gutter-md px-gutter-md">
-                        <div className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-                          {seat.name}
+                        <div className="flex items-center gap-2">
+                          <span className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
+                            {seat.name}
+                          </span>
+                          {isSelf && (
+                            <span className="px-2 py-0.5 rounded-full bg-success/15 text-success font-mono text-[10px]">
+                              You
+                            </span>
+                          )}
                         </div>
                         <div className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                          {seat.handle} • {seat.status}
+                          {seat.handle} • {seat.role === 'host' ? 'Host' : 'Member'}
                         </div>
                       </td>
                       <td className="py-gutter-md px-gutter-md font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
                         {seat.activeChallenge}
                       </td>
                       <td className="py-gutter-md px-gutter-md font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums text-right whitespace-nowrap">
-                        {seat.elo} • {seat.honor} • {seat.accuracy}
-                      </td>
-                      <td className="py-gutter-md px-gutter-md font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums text-right whitespace-nowrap">
-                        {/* Stake removed - ₹ only for personal matches */}
-                        {/* Elo & difficulty for online competition displayed above */}
+                        {seat.elo} ELO • {seat.honor} Honor • {seat.accuracy}%
                       </td>
                       <td className="py-gutter-md px-gutter-md text-right whitespace-nowrap">
-                        {isSelf ? (
-                          <span className="font-label text-label-md text-success">
-                            Your Seat
+                        {seat.pauseVoted ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-burnished-amber/15 text-burnished-amber font-mono text-[11px]">
+                            <SketchIcon name="pause" className="text-[13px]" />
+                            <span>Voted Pause</span>
                           </span>
                         ) : (
-                          <>
-                            <span className="w-px bg-light-outline-variant dark:bg-dark-outline-variant" />
-                          </>
+                          <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                            Active
+                          </span>
                         )}
                       </td>
                     </tr>
@@ -806,7 +981,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ reviews, onVerify, onFla
       <section className="flex flex-wrap items-end justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
           <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Track 1 EXIF + UTC Cryptographic Proof Queue
+            Checkpoint &amp; Sling Proof Peer Verification Queue
           </span>
           <h1 className="font-display text-display-lg-mobile md:text-display-lg text-light-on-surface dark:text-dark-on-surface text-balance">
             Peer Verification Review
@@ -856,82 +1031,82 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ reviews, onVerify, onFla
           </article>
         ) : (
           visible.map((rev) => {
-          const markStatus: StatusMarkState =
-            rev.status === 'verified' ? 'done' : rev.status === 'flagged' ? 'failed' : 'pending';
-          return (
-            <article
-              key={rev.id}
-              className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm dark:shadow-none flex flex-col md:flex-row md:items-center justify-between gap-gutter-md"
-            >
-              <div className="flex items-start gap-gutter-sm">
-                <StatusMark
-                  status={markStatus}
-                  size={20}
-                  strokeWidth={2.2}
-                  color="#D97706"
-                  doneColor="#15803D"
-                  errorColor="#C25934"
-                  strike={false}
-                  className="mt-1 shrink-0"
-                />
-                <div className="flex flex-col gap-gutter-xs">
-                  <div className="flex flex-wrap items-center gap-gutter-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                    <span className="text-light-on-surface dark:text-dark-on-surface font-semibold">
-                      {rev.competitorHandle}
-                    </span>
-                    <span>•</span>
-                    <span>Checkpoint #{rev.checkpointNumber}</span>
-                    <span>•</span>
-                    <span>{rev.exifHash}</span>
-                    <span>•</span>
-                    <span>{rev.utcTimestamp}</span>
+            const markStatus: StatusMarkState =
+              rev.status === 'verified' ? 'done' : rev.status === 'flagged' ? 'failed' : 'pending';
+            return (
+              <article
+                key={rev.id}
+                className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm dark:shadow-none flex flex-col md:flex-row md:items-center justify-between gap-gutter-md"
+              >
+                <div className="flex items-start gap-gutter-sm">
+                  <StatusMark
+                    status={markStatus}
+                    size={20}
+                    strokeWidth={2.2}
+                    color="#D97706"
+                    doneColor="#15803D"
+                    errorColor="#C25934"
+                    strike={false}
+                    className="mt-1 shrink-0"
+                  />
+                  <div className="flex flex-col gap-gutter-xs">
+                    <div className="flex flex-wrap items-center gap-gutter-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                      <span className="text-light-on-surface dark:text-dark-on-surface font-semibold">
+                        {rev.competitorHandle}
+                      </span>
+                      <span>•</span>
+                      <span>Checkpoint #{rev.checkpointNumber}</span>
+                      <span>•</span>
+                      <span>{rev.exifHash}</span>
+                      <span>•</span>
+                      <span>{rev.utcTimestamp}</span>
+                    </div>
+                    <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                      {rev.challengeTitle}
+                    </h2>
+                    <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      {rev.note}
+                    </p>
                   </div>
-                  <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-                    {rev.challengeTitle}
-                  </h2>
-                  <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {rev.note}
-                  </p>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-gutter-sm shrink-0">
-                {rev.status === 'pending' ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => onFlag(rev.id)}
-                      aria-label="Flag Dispute"
-                      title="Flag Dispute"
-                      className="w-10 h-10 sm:w-auto sm:h-auto sm:px-gutter-md sm:py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-terracotta inline-flex items-center justify-center gap-1.5 font-label text-label-md whitespace-nowrap hover:opacity-90 cursor-pointer"
+                <div className="flex items-center gap-gutter-sm shrink-0">
+                  {rev.status === 'pending' ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onFlag(rev.id)}
+                        aria-label="Flag Dispute"
+                        title="Flag Dispute"
+                        className="w-10 h-10 sm:w-auto sm:h-auto sm:px-gutter-md sm:py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-terracotta inline-flex items-center justify-center gap-1.5 font-label text-label-md whitespace-nowrap hover:opacity-90 cursor-pointer"
+                      >
+                        <SketchIcon name="flag" className="text-[18px]" />
+                        <span className="hidden sm:inline">Flag Dispute</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onVerify(rev.id)}
+                        aria-label="Verify Proof"
+                        title="Verify Proof"
+                        className="w-10 h-10 sm:w-auto sm:h-auto sm:px-gutter-md sm:py-gutter-xs rounded-full bg-success text-on-success inline-flex items-center justify-center gap-1.5 font-label text-label-md whitespace-nowrap hover:opacity-95 cursor-pointer"
+                      >
+                        <SketchIcon name="check_circle" className="text-[18px]" />
+                        <span className="hidden sm:inline">Verify Proof</span>
+                      </button>
+                    </>
+                  ) : (
+                    <span
+                      className={`font-label text-label-md whitespace-nowrap ${
+                        rev.status === 'verified' ? 'text-success' : 'text-terracotta'
+                      }`}
                     >
-                      <SketchIcon name="flag" className="text-[18px]" />
-                      <span className="hidden sm:inline">Flag Dispute</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onVerify(rev.id)}
-                      aria-label="Verify Proof"
-                      title="Verify Proof"
-                      className="w-10 h-10 sm:w-auto sm:h-auto sm:px-gutter-md sm:py-gutter-xs rounded-full bg-success text-on-success inline-flex items-center justify-center gap-1.5 font-label text-label-md whitespace-nowrap hover:opacity-95 cursor-pointer"
-                    >
-                      <SketchIcon name="check_circle" className="text-[18px]" />
-                      <span className="hidden sm:inline">Verify Proof</span>
-                    </button>
-                  </>
-                ) : (
-                  <span
-                    className={`font-label text-label-md whitespace-nowrap ${
-                      rev.status === 'verified' ? 'text-success' : 'text-terracotta'
-                    }`}
-                  >
-                    {rev.status === 'verified' ? 'Verified & Settled' : 'Dispute Flagged'}
-                  </span>
-                )}
-              </div>
-            </article>
-          );
-        })
+                      {rev.status === 'verified' ? 'Verified & Settled' : 'Dispute Flagged'}
+                    </span>
+                  )}
+                </div>
+              </article>
+            );
+          })
         )}
       </div>
     </div>
@@ -940,23 +1115,38 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ reviews, onVerify, onFla
 
 interface AuditViewProps {
   entries: AuditEntry[];
+  runHistory: RunRecord[];
   walletBalance: number;
   escrowLocked: number;
   onAddVaultFunds: (amount: number) => void;
+  onRetryRun: (run: RunRecord) => void;
+  onDeleteForfeitRun: (runId: string) => void;
 }
 
 export const AuditView: React.FC<AuditViewProps> = ({
   entries,
+  runHistory,
   walletBalance,
   escrowLocked,
   onAddVaultFunds,
+  onRetryRun,
+  onDeleteForfeitRun,
 }) => {
+  const forfeitedRuns = useMemo(
+    () => runHistory.filter((r) => r.status === 'forfeited'),
+    [runHistory]
+  );
+  const completedRuns = useMemo(
+    () => runHistory.filter((r) => r.status === 'completed'),
+    [runHistory]
+  );
+
   return (
     <div className="flex flex-col gap-gutter-lg">
       <section className="flex flex-wrap items-end justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
           <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Personal Savings Vault &amp; Standing Ledger
+            Personal Savings Vault (Personal Matches Only) &amp; Run Verdicts / Forfeit Archive
           </span>
           <h1 className="font-display text-display-lg-mobile md:text-display-lg text-light-on-surface dark:text-dark-on-surface text-balance">
             Vault &amp; Honor Audit
@@ -965,16 +1155,16 @@ export const AuditView: React.FC<AuditViewProps> = ({
 
         <div className="flex flex-wrap items-center gap-gutter-md font-mono text-mono-md tabular-nums">
           <span className="text-light-on-surface dark:text-dark-on-surface">
-            Vault: ₹{walletBalance.toLocaleString('en-IN')}
+            Personal Vault: ₹{walletBalance.toLocaleString('en-IN')}
           </span>
           <span className="text-burnished-amber">
-            Escrow Locked: ₹{escrowLocked.toLocaleString('en-IN')}
+            Personal Locked: ₹{escrowLocked.toLocaleString('en-IN')}
           </span>
           <button
             type="button"
             onClick={() => onAddVaultFunds(500)}
             aria-label="Add ₹500 to Vault"
-            title="Add ₹500 to Vault"
+            title="Add ₹500 to Personal Vault"
             className="w-10 h-10 sm:w-auto sm:h-auto sm:px-gutter-md sm:py-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary inline-flex items-center justify-center gap-1.5 font-label text-label-sm hover:opacity-95 transition-opacity whitespace-nowrap cursor-pointer"
           >
             <SketchIcon name="add_card" className="text-[18px]" />
@@ -983,6 +1173,151 @@ export const AuditView: React.FC<AuditViewProps> = ({
         </div>
       </section>
 
+      {/* Forfeit Reflections & Retry Reminders */}
+      {forfeitedRuns.length > 0 && (
+        <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-terracotta/45 p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-md">
+          <header className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                Saved Forfeits &amp; Retry Reminders
+              </h2>
+              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Every forfeit preserves the exact elapsed time reached along with your reflection and recovery guidance.
+              </p>
+            </div>
+            <span className="font-mono text-mono-sm text-terracotta tabular-nums">
+              {forfeitedRuns.length} Saved
+            </span>
+          </header>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+            {forfeitedRuns.map((run) => (
+              <div
+                key={run.id}
+                className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-2.5"
+              >
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-terracotta/15 text-terracotta">
+                      {run.matchMode === 'online' ? `Online • ${run.difficulty}` : 'Personal Match'}
+                    </span>
+                    <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                      Time Reached: {formatDurationShort(run.elapsedSeconds)} /{' '}
+                      {formatDurationShort(run.targetSeconds)}
+                    </span>
+                  </div>
+                  <h3 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
+                    {run.title}
+                  </h3>
+                  {run.forfeitReason && (
+                    <p className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                      <span className="font-semibold">Reason:</span> {run.forfeitReason}
+                    </p>
+                  )}
+                  {run.forfeitAdvice && (
+                    <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      <span className="font-semibold text-burnished-amber">Advice:</span>{' '}
+                      {run.forfeitAdvice}
+                    </p>
+                  )}
+                </div>
+
+                <div className="pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] text-burnished-amber">
+                    {run.retryReminderActive ? 'Retry Reminder Active' : 'Logged'}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onDeleteForfeitRun(run.id)}
+                      aria-label={`Delete forfeit entry ${run.title}`}
+                      className="px-3 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-terracotta font-label text-label-sm inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <SketchIcon name="delete" className="text-[14px]" />
+                      <span>Delete</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onRetryRun(run)}
+                      className="px-3 py-1 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <SketchIcon name="restart_alt" className="text-[14px]" />
+                      <span>Retry</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </article>
+      )}
+
+      {/* Completed Run Chess Verdicts */}
+      {completedRuns.length > 0 && (
+        <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-md">
+          <header className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                Completed Runs &amp; Chess Verdicts
+              </h2>
+              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Recorded with actual elapsed completion time and comparative verdict scoring.
+              </p>
+            </div>
+            <span className="font-mono text-mono-sm text-success tabular-nums">
+              {completedRuns.length} Completed
+            </span>
+          </header>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+            {completedRuns.slice(0, 6).map((run) => (
+              <div
+                key={run.id}
+                className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-burnished-amber/15 text-burnished-amber font-semibold">
+                    {run.verdict || 'Solid'}
+                  </span>
+                  <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                    Final {formatDurationShort(run.elapsedSeconds)} /{' '}
+                    {formatDurationShort(run.targetSeconds)} •{' '}
+                    {run.matchMode === 'online' ? `Online +${run.eloDelta} ELO` : 'Personal'}
+                  </span>
+                </div>
+                <h3 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
+                  {run.title}
+                </h3>
+                {run.verdictBreakdown && (
+                  <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {run.verdictBreakdown}
+                  </p>
+                )}
+                {run.proofMediaUrl && isSafeMediaUrl(run.proofMediaUrl) && (
+                  <div className="mt-1">
+                    {run.proofMediaType === 'video' ? (
+                      <video
+                        src={run.proofMediaUrl}
+                        controls
+                        playsInline
+                        className="w-full max-h-40 rounded-md object-cover bg-black"
+                      />
+                    ) : (
+                      <img
+                        src={run.proofMediaUrl}
+                        alt={`Proof for ${run.title}`}
+                        className="w-full max-h-40 rounded-md object-cover"
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </article>
+      )}
+
+      {/* Full Standing Ledger */}
       <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-sm dark:shadow-none overflow-hidden">
         {entries.length === 0 ? (
           <div className="p-gutter-xl text-center flex flex-col items-center gap-2">
@@ -994,7 +1329,7 @@ export const AuditView: React.FC<AuditViewProps> = ({
               Clean Vault &amp; Ledger
             </p>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-md">
-              Your starting vault balance is ₹0. Checkpoint proofs, forfeits, and stake locks will be logged here as you compete.
+              Your starting personal vault balance is ₹0. Checkpoint proofs, forfeits, and personal stake locks will be logged here as you compete.
             </p>
           </div>
         ) : (
@@ -1012,7 +1347,7 @@ export const AuditView: React.FC<AuditViewProps> = ({
                     Summary
                   </th>
                   <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase text-right">
-                    Vault
+                    Personal Vault
                   </th>
                   <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase text-right">
                     ELO / Honor
@@ -1036,18 +1371,22 @@ export const AuditView: React.FC<AuditViewProps> = ({
                     </td>
                     <td
                       className={`py-gutter-md px-gutter-md font-mono text-mono-md tabular-nums text-right whitespace-nowrap ${
-                        entry.amountDelta > 0
-                          ? 'text-success'
-                          : entry.amountDelta < 0
-                          ? 'text-terracotta'
-                          : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                        entry.matchMode === 'online'
+                          ? 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                          : entry.amountDelta > 0
+                            ? 'text-success'
+                            : entry.amountDelta < 0
+                              ? 'text-terracotta'
+                              : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
                       }`}
                     >
-                      {entry.amountDelta > 0
-                        ? `+₹${entry.amountDelta}`
-                        : entry.amountDelta < 0
-                        ? `-₹${Math.abs(entry.amountDelta)}`
-                        : '₹0'}
+                      {entry.matchMode === 'online'
+                        ? 'Online (No ₹)'
+                        : entry.amountDelta > 0
+                          ? `+₹${entry.amountDelta}`
+                          : entry.amountDelta < 0
+                            ? `-₹${Math.abs(entry.amountDelta)}`
+                            : '₹0'}
                     </td>
                     <td className="py-gutter-md px-gutter-md font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums text-right whitespace-nowrap">
                       {entry.eloDelta >= 0 ? `+${entry.eloDelta}` : entry.eloDelta} ELO •{' '}

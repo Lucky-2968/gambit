@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AuditEntry, FeedItem, RoomInvite, ThemeMode, FriendshipRecord } from '../types';
+import { AuditEntry, FeedItem, FriendshipRecord, RoomInvite, ThemeMode } from '../types';
 import Shredder from './reactbits/Shredder';
 import StatusMark from './reactbits/StatusMark';
 import TearTicket from './reactbits/TearTicket';
@@ -7,16 +7,17 @@ import { SketchIcon } from './SketchIcon';
 
 interface NotificationsViewProps {
   theme: ThemeMode;
+  currentUserId: string;
   invites: RoomInvite[];
+  friendships: FriendshipRecord[];
   feed: FeedItem[];
   auditEntries: AuditEntry[];
-  friendships: FriendshipRecord[];
   onAcceptInvite: (invite: RoomInvite) => void;
   onDismissInvite: (invite: RoomInvite) => void;
   onLaunchAcceptedInvite: (invite: RoomInvite) => void;
   onRestoreInvites: () => void;
-  onAcceptFriendship: (friendship: FriendshipRecord) => void;
-  onDeclineFriendship: (friendshipId: string) => void;
+  onRespondFriendRequest: (friendshipId: string, status: 'accepted' | 'declined') => Promise<void>;
+  onRemoveFriendship: (friendshipId: string) => Promise<void>;
 }
 
 function buildTicketArtwork(tone: RoomInvite['accentTone'], theme: ThemeMode): string {
@@ -63,42 +64,59 @@ function buildTicketArtwork(tone: RoomInvite['accentTone'], theme: ThemeMode): s
 
 export const NotificationsView: React.FC<NotificationsViewProps> = ({
   theme,
+  currentUserId,
   invites,
+  friendships,
   feed,
   auditEntries,
-  friendships,
   onAcceptInvite,
   onDismissInvite,
   onLaunchAcceptedInvite,
   onRestoreInvites,
-  onAcceptFriendship,
-  onDeclineFriendship,
+  onRespondFriendRequest,
+  onRemoveFriendship,
 }) => {
-  const [subTab, setSubTab] = useState<'invites' | 'alerts' | 'friendships'>(
-    'invites'
+  const incomingRequests = useMemo(
+    () =>
+      friendships.filter(
+        (f) => f.status === 'pending' && f.addresseeId === currentUserId
+      ),
+    [currentUserId, friendships]
   );
-  const [selectedId, setSelectedId] = useState<string | null>(invites[0]?.id ?? null);
+
+  const outgoingRequests = useMemo(
+    () =>
+      friendships.filter(
+        (f) => f.status === 'pending' && f.requesterId === currentUserId
+      ),
+    [currentUserId, friendships]
+  );
+
+  const acceptedFriends = useMemo(
+    () => friendships.filter((f) => f.status === 'accepted'),
+    [friendships]
+  );
 
   const pendingInvites = useMemo(
     () => invites.filter((inv) => inv.status === 'pending'),
     [invites]
   );
+
   const resolvedInvites = useMemo(
     () => invites.filter((inv) => inv.status !== 'pending'),
     [invites]
   );
 
-  // Friendships sub-tab state
-  const [pendingFriendships, setPendingFriendships] = useState<FriendshipRecord[]>(() =>
-    friendships.filter((f) => f.status === 'pending')
+  const [subTab, setSubTab] = useState<'friends' | 'invites' | 'alerts'>(() =>
+    friendships.some((f) => f.status === 'pending' && f.addresseeId === currentUserId)
+      ? 'friends'
+      : invites.some((inv) => inv.status === 'pending')
+        ? 'invites'
+        : 'friends'
   );
-  const acceptedFriendships = useMemo(
-    () => friendships.filter((f) => f.status === 'accepted'),
-    [friendships]
-  );
+  const [selectedId, setSelectedId] = useState<string | null>(invites[0]?.id ?? null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  // Pick the active ticket to display on the TearTicket stage:
-  // If user selected one (even if just accepted), keep showing it unless it was dismissed.
   const activeTicket = useMemo(() => {
     const selected = invites.find((inv) => inv.id === selectedId && inv.status !== 'dismissed');
     if (selected) return selected;
@@ -117,6 +135,18 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
   const ticketBorder = isDark ? 'rgba(255, 183, 125, 0.24)' : 'rgba(141, 75, 0, 0.22)';
   const slitColor = isDark ? '#4B4843' : '#887364';
 
+  const handleFriendRespond = async (id: string, status: 'accepted' | 'declined') => {
+    setBusyId(id);
+    await onRespondFriendRequest(id, status);
+    setBusyId(null);
+  };
+
+  const handleCancelOutgoing = async (id: string) => {
+    setBusyId(id);
+    await onRemoveFriendship(id);
+    setBusyId(null);
+  };
+
   return (
     <div className="flex flex-col gap-gutter-lg">
       {/* Header & Sub-tab Switcher */}
@@ -124,22 +154,39 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
         <div className="flex flex-col gap-gutter-xs">
           <div className="flex flex-wrap items-center gap-gutter-xs">
             <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-mono text-mono-sm tabular-nums">
-              {pendingInvites.length} PENDING PASSES
+              {incomingRequests.length} FRIEND REQUESTS • {pendingInvites.length} ROOM PASSES
             </span>
             <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm md:text-label-md">
-              Tear to Accept • Shred to Dismiss
+              Live Friends, Invites &amp; Activity
             </span>
           </div>
           <h1 className="font-display text-display-lg-mobile md:text-display-lg text-light-on-surface dark:text-dark-on-surface text-balance">
-            Notifications &amp; Room Tickets
+            Notifications Center
           </h1>
         </div>
 
         <div
           role="tablist"
           aria-label="Notification sections"
-          className="inline-flex items-center gap-gutter-xs p-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant"
+          className="inline-flex flex-wrap items-center gap-gutter-xs p-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant"
         >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'friends'}
+            aria-label={`Friend Requests (${incomingRequests.length})`}
+            title={`Friend Requests (${incomingRequests.length})`}
+            onClick={() => setSubTab('friends')}
+            className={`inline-flex items-center justify-center gap-1.5 px-3 sm:px-gutter-md py-1.5 sm:py-1 rounded-full font-label text-label-md whitespace-nowrap transition-colors cursor-pointer ${
+              subTab === 'friends'
+                ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
+                : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
+            }`}
+          >
+            <SketchIcon name="person_add" className="text-title-sm" />
+            <span>Friend Requests ({incomingRequests.length})</span>
+          </button>
+
           <button
             type="button"
             role="tab"
@@ -154,10 +201,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
             }`}
           >
             <SketchIcon name="confirmation_number" className="text-title-sm" />
-            <span className="sm:hidden font-mono text-[11px] tabular-nums">
-              {pendingInvites.length}
-            </span>
-            <span className="hidden sm:inline">Room Tickets ({pendingInvites.length})</span>
+            <span>Room Tickets ({pendingInvites.length})</span>
           </button>
 
           <button
@@ -179,7 +223,184 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
         </div>
       </section>
 
-      {subTab === 'invites' ? (
+      {subTab === 'friends' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+          {/* Incoming Friend Requests */}
+          <article className="lg:col-span-7 rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-md">
+            <header className="flex items-center justify-between border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-sm">
+              <div>
+                <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                  Incoming Friend Requests
+                </h2>
+                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Accept to add competitors directly to your live Friends roster, or decline to dismiss.
+                </p>
+              </div>
+              <span className="font-mono text-mono-sm text-burnished-amber tabular-nums">
+                {incomingRequests.length} Pending
+              </span>
+            </header>
+
+            {incomingRequests.length === 0 ? (
+              <div className="py-8 text-center flex flex-col items-center gap-2">
+                <SketchIcon
+                  name="person_add"
+                  className="text-headline-lg text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                />
+                <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
+                  No incoming friend requests
+                </p>
+                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-sm">
+                  Search competitors in Profile to connect and compare ELO, Level, and Honor.
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-gutter-sm">
+                {incomingRequests.map((req) => (
+                  <div
+                    key={req.id}
+                    className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-burnished-amber/35 p-gutter-md flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <StatusMark
+                        status="pending"
+                        color={isDark ? '#FFB77D' : '#8D4B00'}
+                        size={17}
+                        strike={false}
+                        className="shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                          {req.friend.displayName}
+                        </p>
+                        <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                          @{req.friend.username} • Lv {req.friend.level} • {req.friend.elo} ELO • {req.friend.honor} Honor
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={busyId === req.id}
+                        onClick={() => handleFriendRespond(req.id, 'accepted')}
+                        className="px-4 py-1.5 rounded-full bg-success text-on-success font-label text-label-sm inline-flex items-center gap-1 hover:opacity-95 cursor-pointer disabled:opacity-60"
+                      >
+                        <SketchIcon name="check" className="text-[15px]" />
+                        <span>Accept</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === req.id}
+                        onClick={() => handleFriendRespond(req.id, 'declined')}
+                        className="px-4 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-terracotta font-label text-label-sm inline-flex items-center gap-1 hover:bg-terracotta/10 cursor-pointer disabled:opacity-60"
+                      >
+                        <SketchIcon name="close" className="text-[15px]" />
+                        <span>Decline</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </article>
+
+          {/* Outgoing Requests + Active Friends Snapshot */}
+          <div className="lg:col-span-5 flex flex-col gap-gutter-md">
+            <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-sm">
+              <header className="flex items-center justify-between border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-xs">
+                <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                  Outgoing Requests
+                </h2>
+                <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                  {outgoingRequests.length}
+                </span>
+              </header>
+
+              {outgoingRequests.length === 0 ? (
+                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant py-2">
+                  No outgoing friend requests waiting for response.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {outgoingRequests.map((req) => (
+                    <div
+                      key={req.id}
+                      className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-2.5 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                          {req.friend.displayName}
+                        </p>
+                        <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                          @{req.friend.username} • {req.friend.elo} ELO • Pending
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busyId === req.id}
+                        onClick={() => handleCancelOutgoing(req.id)}
+                        className="px-3 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-terracotta font-label text-label-sm cursor-pointer disabled:opacity-60"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </article>
+
+            <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-sm">
+              <header className="flex items-center justify-between border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-xs">
+                <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                  Active Friends
+                </h2>
+                <span className="font-mono text-mono-sm text-success tabular-nums">
+                  {acceptedFriends.length}
+                </span>
+              </header>
+
+              {acceptedFriends.length === 0 ? (
+                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant py-2">
+                  Accepted friends appear here and in your Profile directory.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {acceptedFriends.slice(0, 6).map((f) => (
+                    <div
+                      key={f.id}
+                      className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-2.5 flex items-center justify-between gap-2"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <StatusMark
+                          status="done"
+                          doneColor="#15803D"
+                          size={15}
+                          strike={false}
+                          className="shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                            {f.friend.displayName}
+                          </p>
+                          <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                            @{f.friend.username} • {f.friend.elo} ELO • Lv {f.friend.level}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="font-mono text-[11px] text-success shrink-0">
+                        {f.friend.honor} Honor
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </article>
+          </div>
+        </div>
+      )}
+
+      {subTab === 'invites' && (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
             {/* Left: Interactive TearTicket Acceptance Stage */}
@@ -190,7 +411,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                     Room Invite Pass
                   </h2>
                   <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    Grab and pull the perforated stub on the right to tear and accept this arena seat.
+                    Grab and pull the perforated stub on the right to tear and accept this ranked arena seat.
                   </p>
                 </div>
                 {activeTicket && (
@@ -253,7 +474,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                             Admit One
                           </span>
                           <span className="font-mono text-[11px] opacity-75 tabular-nums">
-                            ₹{activeTicket.stakeAmount} • {activeTicket.durationMinutes}m
+                            {activeTicket.eloFloor}+ ELO • {activeTicket.durationMinutes}m
                           </span>
                           <span className="font-body text-[11px] text-burnished-amber mt-1">
                             Pull stub to accept →
@@ -295,7 +516,6 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                     </div>
                   </TearTicket>
 
-                  {/* Status Bar under Ticket */}
                   <div className="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm">
                     {activeTicket.status === 'accepted' ? (
                       <>
@@ -343,7 +563,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                           strike={false}
                         />
                         <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                          ₹{activeTicket.stakeAmount} Escrow
+                          {activeTicket.difficulty} • Ranked ELO
                         </span>
                       </>
                     )}
@@ -438,7 +658,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                                 {item.challengeTitle}
                               </p>
                               <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                                ₹{item.stakeAmount} • {item.durationMinutes}m • {item.difficulty}
+                                {item.eloFloor}+ ELO • {item.durationMinutes}m • {item.difficulty}
                               </span>
                             </div>
                             <SketchIcon
@@ -481,7 +701,6 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
             </article>
           </div>
 
-          {/* Resolved Invites History Strip */}
           {resolvedInvites.length > 0 && (
             <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md md:p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-sm">
               <div className="flex items-center justify-between">
@@ -544,37 +763,44 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
             </article>
           )}
         </>
-      ) : (
-        /* Alerts & Activity Sub-tab */
+      )}
+
+      {subTab === 'alerts' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
           <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-md">
             <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
               Arena Recalibrations &amp; Notices
             </h2>
             <div className="flex flex-col gap-gutter-sm">
-              {feed.map((item) => (
-                <div
-                  key={item.id}
-                  className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-start gap-gutter-sm"
-                >
-                  <StatusMark
-                    status={item.status === 'settled' ? 'done' : item.status === 'armed' ? 'running' : 'pending'}
-                    color={isDark ? '#FFB77D' : '#8D4B00'}
-                    doneColor="#15803D"
-                    size={18}
-                    strike={false}
-                    className="mt-0.5 shrink-0"
-                  />
-                  <div>
-                    <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-                      {item.title}
-                    </p>
-                    <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {item.description}
-                    </p>
+              {feed.length === 0 ? (
+                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant py-2">
+                  No active recalibration notices right now.
+                </p>
+              ) : (
+                feed.map((item) => (
+                  <div
+                    key={item.id}
+                    className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-start gap-gutter-sm"
+                  >
+                    <StatusMark
+                      status={item.status === 'settled' ? 'done' : item.status === 'armed' ? 'running' : 'pending'}
+                      color={isDark ? '#FFB77D' : '#8D4B00'}
+                      doneColor="#15803D"
+                      size={18}
+                      strike={false}
+                      className="mt-0.5 shrink-0"
+                    />
+                    <div>
+                      <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
+                        {item.title}
+                      </p>
+                      <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        {item.description}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </article>
 
@@ -583,134 +809,32 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
               Recent Ledger Events
             </h2>
             <div className="flex flex-col gap-gutter-sm">
-              {auditEntries.slice(0, 6).map((entry) => (
-                <div
-                  key={entry.id}
-                  className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-sm flex items-center justify-between gap-gutter-sm"
-                >
-                  <div className="min-w-0">
-                    <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
-                      {entry.type}
-                    </p>
-                    <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                      {entry.summary}
-                    </p>
+              {auditEntries.length === 0 ? (
+                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant py-2">
+                  Completed runs, checkpoint proofs, and vault updates appear here.
+                </p>
+              ) : (
+                auditEntries.slice(0, 6).map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-sm flex items-center justify-between gap-gutter-sm"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                        {entry.type}
+                      </p>
+                      <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                        {entry.summary}
+                      </p>
+                    </div>
+                    <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums shrink-0">
+                      {entry.timestampUtc.replace('UTC ', '')}
+                    </span>
                   </div>
-                  <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums shrink-0">
-                    {entry.timestampUtc.replace('UTC ', '')}
-                  </span>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </article>
-        </div>
-      )}
-      {subTab === 'friendships' && (
-        /* Friendships Sub-tab */
-        <div className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-6 md:p-8 shadow-sm dark:shadow-none flex flex-col gap-4">
-          <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-            Friendships
-          </h2>
-          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Manage your friend requests and connections
-          </p>
-
-          {/* Incoming Requests */}
-          {pendingFriendships.length > 0 && (
-            <div className="space-y-3">
-              <h3 className="font-title text-title-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Incoming Requests ({pendingFriendships.length})
-              </h3>
-              {pendingFriendships.map((friendship) => (
-                <div
-                  key={friendship.id}
-                  className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-4 flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <StatusMark
-                      status="pending"
-                      color={isDark ? '#FFB77D' : '#8D4B00'}
-                      size={16}
-                      fontSize={12}
-                      className="mt-0.5 shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
-                        {friendship.friend.displayName}
-                      </p>
-                      <p className="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                        @{friendship.friend.username} • {friendship.friend.elo} ELO • {friendship.friend.honor}/100 Honor
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => onAcceptFriendship(friendship)}
-                      className="px-4 py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-95 transition-opacity cursor-pointer whitespace-nowrap"
-                    >
-                      Accept
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDeclineFriendship(friendship.id)}
-                      className="px-4 py-2 rounded-full bg-light-terracotta dark:bg-dark-terracotta text-light-on-terracotta dark:text-dark-on-terracotta font-mono text-[11px] hover:opacity-95 transition-opacity cursor-pointer whitespace-nowrap"
-                    >
-                      Decline
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Friends List */}
-          {acceptedFriendships.length > 0 && (
-            <div className="space-y-3">
-              <h3 className="font-title text-title-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Friends ({acceptedFriendships.length})
-              </h3>
-              {acceptedFriendships.map((friendship) => (
-                <div
-                  key={friendship.id}
-                  className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-4 flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <StatusMark
-                      status="done"
-                      doneColor="#15803D"
-                      size={16}
-                      fontSize={12}
-                      className="mt-0.5 shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
-                        {friendship.friend.displayName}
-                      </p>
-                      <p className="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                        @{friendship.friend.username} • {friendship.friend.elo} ELO • {friendship.friend.honor}/100 Honor
-                      </p>
-                    </div>
-                  </div>
-                  <p className="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums shrink-0">
-                    Friends since {new Date(friendship.createdAt).toLocaleDateString()}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {pendingFriendships.length === 0 && acceptedFriendships.length === 0 && (
-            <div className="py-8 text-center flex flex-col items-center gap-2">
-              <SketchIcon
-                name="person_add"
-                className="text-headline-lg text-light-on-surface-variant dark:text-dark-on-surface-variant"
-              />
-              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                No friend requests or friends yet
-              </p>
-            </div>
-          )}
         </div>
       )}
     </div>

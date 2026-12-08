@@ -42,21 +42,37 @@ export interface FriendshipRecord {
   friend: PublicProfileSummary;
 }
 
+export type MatchMode = 'personal' | 'online';
+
+export type DifficultyTier = 'Standard' | 'Hard' | 'Extreme' | 'Mythic';
+
+export type ChessVerdict =
+  | 'Brilliant'
+  | 'Great'
+  | 'Solid'
+  | 'Inaccuracy'
+  | 'Mistake'
+  | 'Blunder';
+
 export interface ArenaRoom {
   id: string;
   code: string;
   name: string;
   description: string;
   category: string;
-  difficulty: 'Standard' | 'Hard' | 'Extreme' | 'Mythic';
+  difficulty: DifficultyTier;
   durationMinutes: number;
-  defaultStake: number;
+  defaultStake?: number;
   eloFloor: number;
   maxSeats: number;
   isPublic: boolean;
   creatorId: string;
   memberCount: number;
   isMember: boolean;
+  timerStartedAt: string | null;
+  timerAccumulatedSeconds: number;
+  timerRunning: boolean;
+  timerTargetSeconds: number;
   createdAt: string;
 }
 
@@ -67,6 +83,7 @@ export interface Challenge {
   ratingTier: string;
   difficulty: string;
   levelBadge: string;
+  matchMode: MatchMode;
   targetSeconds: number;
   elapsedSeconds: number;
   ghostPacePercent: number;
@@ -75,14 +92,32 @@ export interface Challenge {
   isRunning: boolean;
   forfeited: boolean;
   checkpointsCount: number;
-  // New fields for Items 2-6
-  matchMode: 'personal' | 'online';
-  verdict?: 'Brilliant' | 'Great' | 'Solid' | 'Inaccuracy' | 'Mistake' | 'Blunder';
-  verdictBreakdown?: string;
   proofMediaUrl?: string;
   proofMediaType?: 'image' | 'video';
+  roomId?: string | null;
+}
+
+export interface RunRecord {
+  id: string;
+  title: string;
+  category: string;
+  difficulty: string;
+  matchMode: MatchMode;
+  targetSeconds: number;
+  elapsedSeconds: number;
+  checkpointsCount: number;
+  status: 'active' | 'completed' | 'forfeited' | 'audit';
+  eloDelta: number;
+  honorDelta: number;
+  amountDelta: number;
+  verdict?: ChessVerdict | '';
+  verdictBreakdown?: string;
   forfeitReason?: string;
   forfeitAdvice?: string;
+  retryReminderActive?: boolean;
+  proofMediaUrl?: string;
+  proofMediaType?: 'image' | 'video' | '';
+  createdAt: string;
 }
 
 export interface FeedItem {
@@ -105,7 +140,7 @@ export interface BlueprintItem {
   title: string;
   category: string;
   eloRequirement: number;
-  difficulty: 'Standard' | 'Hard' | 'Extreme' | 'Mythic';
+  difficulty: DifficultyTier;
   durationMinutes: number;
   defaultStake: number;
   trackType: string;
@@ -116,13 +151,17 @@ export interface BlueprintItem {
 
 export interface RoomSeat {
   seatNumber: number;
+  rank?: number;
   userId?: string;
   handle: string;
   name: string;
   elo: number;
   honor: number;
   accuracy: number;
+  pauseVoted: boolean;
+  role?: 'host' | 'member';
   activeChallenge: string;
+  stake?: number;
   status: 'Active Sprint' | 'Checkpoint Due' | 'Open Challenge';
 }
 
@@ -134,7 +173,7 @@ export interface ReviewSubmission {
   utcTimestamp: string;
   checkpointNumber: number;
   note: string;
-  stakeAmount: number;
+  stakeAmount?: number;
   status: 'pending' | 'verified' | 'flagged';
 }
 
@@ -155,13 +194,14 @@ export interface AuditEntry {
   eloDelta: number;
   honorDelta: number;
   txHash: string;
-  // New fields for Items 5-6
-  proofMediaUrl?: string;
-  proofMediaType?: 'image' | 'video';
-  verdict?: string;
+  matchMode?: MatchMode;
+  verdict?: ChessVerdict | '';
   verdictBreakdown?: string;
   forfeitReason?: string;
   forfeitAdvice?: string;
+  retryReminderActive?: boolean;
+  proofMediaUrl?: string;
+  proofMediaType?: 'image' | 'video' | '';
 }
 
 export interface RoomInvite {
@@ -174,7 +214,7 @@ export interface RoomInvite {
   hostName: string;
   seatLabel: string;
   eloFloor: number;
-  stakeAmount: number;
+  stakeAmount?: number;
   durationMinutes: number;
   difficulty: 'Hard' | 'Extreme' | 'Mythic';
   expiresLabel: string;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { ArenaView } from './components/ArenaView';
+import { ArenaView, VerdictResultSummary } from './components/ArenaView';
 import { AuthPage, RegisteredUserDraft } from './components/AuthPage';
 import { BottomDock } from './components/BottomDock';
 import { CubesBackground } from './components/CubesBackground';
@@ -8,7 +8,7 @@ import { DashboardView } from './components/DashboardView';
 import { GlobalEdgeGlow } from './components/GlobalEdgeGlow';
 import { Header } from './components/Header';
 import { LandingPage } from './components/LandingPage';
-import { CheckInModal, NewChallengeModal } from './components/Modals';
+import { CheckInModal, ForfeitModal, NewChallengeModal } from './components/Modals';
 import { NotificationsView } from './components/NotificationsView';
 import { ProfileView } from './components/ProfileView';
 import {
@@ -28,29 +28,41 @@ import {
   SAMPLE_ROOM_INVITES,
 } from './data/initialData';
 import {
+  calculateDifficultyAndElo,
+  evaluateCompletionVerdict,
+  formatDurationShort,
+} from './lib/difficulty';
+import {
   ArenaRoom,
   AppRoute,
   AuditEntry,
   BlueprintItem,
   Challenge,
+  ChessVerdict,
+  DifficultyTier,
   FeedItem,
   FriendshipRecord,
   GlassStyle,
+  MatchMode,
   NavTab,
   PublicProfileSummary,
   ReviewSubmission,
   RoomInvite,
   RoomSeat,
+  RunRecord,
   ThemeMode,
   UserAccount,
 } from './types';
 import { supabase } from './lib/supabase';
 import {
   createRoomInDb,
+  deleteRunInDb,
   ensureAndLoadUserBundle,
+  extendRoomTimerInDb,
   fetchFriendshipsBundle,
   fetchMyRooms,
   fetchPublicRooms,
+  fetchRoomById,
   fetchRoomSeats,
   insertBlueprintInDb,
   insertRunInDb,
@@ -58,11 +70,15 @@ import {
   joinPublicRoomInDb,
   leaveRoomInDb,
   removeFriendshipInDb,
+  resetRoomTimerInDb,
   respondFriendRequestInDb,
   searchUserProfiles,
   sendFriendRequestInDb,
+  startOrResumeRoomTimerInDb,
+  subscribeToRoom,
   updateRunInDb,
   updateUserProfileInDb,
+  voteRoomPauseInDb,
 } from './lib/gambitSupabase';
 
 function formatUtcNow(): string {
@@ -126,7 +142,6 @@ export default function App() {
   const [user, setUser] = useState<UserAccount | null>(null);
   const [lastRegisteredDraft, setLastRegisteredDraft] = useState<RegisteredUserDraft | null>(null);
 
-  // Auth state flag to prevent rendering before Supabase validation
   const [authInitialized, setAuthInitialized] = useState(false);
 
   const [challenge, setChallenge] = useState<Challenge>(() =>
@@ -146,10 +161,13 @@ export default function App() {
       tierLabel: deriveTierLabel(1000, 1),
     })
   );
+  const [hasActiveRun, setHasActiveRun] = useState(false);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const activeRunIdRef = useRef<string | null>(null);
   activeRunIdRef.current = activeRunId;
 
+  const [runHistory, setRunHistory] = useState<RunRecord[]>([]);
+  const [lastVerdict, setLastVerdict] = useState<VerdictResultSummary | null>(null);
   const [customBlueprints, setCustomBlueprints] = useState<BlueprintItem[]>([]);
   const [friendships, setFriendships] = useState<FriendshipRecord[]>([]);
   const [myRooms, setMyRooms] = useState<ArenaRoom[]>([]);
@@ -173,6 +191,7 @@ export default function App() {
 
   const [newChallengeOpen, setNewChallengeOpen] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
+  const [forfeitModalOpen, setForfeitModalOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
@@ -182,6 +201,26 @@ export default function App() {
   const allBlueprints = useMemo(
     () => [...customBlueprints, ...INITIAL_BLUEPRINTS],
     [customBlueprints]
+  );
+
+  const forfeitLogs = useMemo(
+    () => runHistory.filter((r) => r.status === 'forfeited'),
+    [runHistory]
+  );
+
+  const forfeitReminders = useMemo(
+    () => runHistory.filter((r) => r.status === 'forfeited' && r.retryReminderActive),
+    [runHistory]
+  );
+
+  const incomingFriendRequestsCount = useMemo(
+    () =>
+      user
+        ? friendships.filter(
+            (f) => f.status === 'pending' && f.addresseeId === user.id
+          ).length
+        : 0,
+    [friendships, user]
   );
 
   const navigateTo = useCallback((path: string) => {
@@ -197,7 +236,6 @@ export default function App() {
     scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
-  // Sync browser Back/Forward navigation
   useEffect(() => {
     const onPopState = () => {
       const parsed = parseLocation();
@@ -211,12 +249,10 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Scroll back to top smoothly when switching dashboard tabs
   useEffect(() => {
     scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'auto' });
   }, [activeTab]);
 
-  // Sync `.dark` class and `data-glass` material mode on <html>
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -251,8 +287,34 @@ export default function App() {
     setNotice(msg);
     window.setTimeout(() => {
       setNotice((current) => (current === msg ? null : current));
-    }, 3200);
+    }, 3400);
   }, []);
+
+  const refreshActiveRoomState = useCallback(async (roomId: string, userId: string) => {
+    const [freshRoom, seats] = await Promise.all([
+      fetchRoomById(roomId, userId),
+      fetchRoomSeats(roomId),
+    ]);
+    if (freshRoom) {
+      setMyRooms((prev) =>
+        prev.some((r) => r.id === freshRoom.id)
+          ? prev.map((r) => (r.id === freshRoom.id ? freshRoom : r))
+          : prev
+      );
+      setPublicRooms((prev) =>
+        prev.map((r) => (r.id === freshRoom.id ? freshRoom : r))
+      );
+    }
+    setRoomSeats(seats);
+  }, []);
+
+  // Realtime sync for the active room timer + unanimous pause votes
+  useEffect(() => {
+    if (!activeRoomId || !user || user.mode === 'guest') return undefined;
+    return subscribeToRoom(activeRoomId, () => {
+      void refreshActiveRoomState(activeRoomId, user.id);
+    });
+  }, [activeRoomId, refreshActiveRoomState, user]);
 
   const hydrateSupabaseUser = useCallback(
     async (authUser: User, options?: { forceNavigate?: boolean }) => {
@@ -277,8 +339,11 @@ export default function App() {
         setHonor(bundle.account.honor);
         setAccuracy(bundle.account.accuracy);
         setWalletBalance(bundle.account.walletBalance);
+        setHasActiveRun(Boolean(bundle.activeChallenge));
         setChallenge(bundle.activeChallenge ?? createFreshChallenge(bundle.account));
         setActiveRunId(bundle.activeRunId);
+        setRunHistory(bundle.runHistory);
+        setLastVerdict(null);
         setAuditEntries(bundle.auditEntries);
         setCustomBlueprints(bundle.customBlueprints);
         setFriendships(bundle.friendships);
@@ -310,7 +375,6 @@ export default function App() {
     [navigateTo, showNotice]
   );
 
-  // On mount: validate Supabase user with getUser() and subscribe to auth changes
   useEffect(() => {
     let mounted = true;
 
@@ -367,7 +431,15 @@ export default function App() {
   const appendAudit = useCallback(
     (
       entry: Omit<AuditEntry, 'id' | 'timestampUtc' | 'txHash'>,
-      runSnapshot?: Partial<Challenge> & { status?: 'active' | 'completed' | 'forfeited' | 'audit' }
+      runSnapshot?: Partial<Challenge> & {
+        status?: 'active' | 'completed' | 'forfeited' | 'audit';
+        verdict?: ChessVerdict | '';
+        verdictBreakdown?: string;
+        forfeitReason?: string;
+        forfeitAdvice?: string;
+        retryReminderActive?: boolean;
+        skipDbInsert?: boolean;
+      }
     ) => {
       const hash = `0x4102...${Math.random().toString(16).slice(2, 6).toUpperCase()}`;
       const ts = formatUtcNow();
@@ -383,15 +455,17 @@ export default function App() {
         ...prev,
       ]);
 
-      if (user && user.mode !== 'guest') {
+      if (!runSnapshot?.skipDbInsert && user && user.mode !== 'guest') {
+        const mode = runSnapshot?.matchMode ?? challenge.matchMode;
         void insertRunInDb(user.id, {
           title: runSnapshot?.title ?? challenge.title,
           category: runSnapshot?.category ?? challenge.category,
           difficulty: runSnapshot?.difficulty ?? challenge.difficulty,
+          matchMode: mode,
           targetSeconds: runSnapshot?.targetSeconds ?? challenge.targetSeconds,
           elapsedSeconds: runSnapshot?.elapsedSeconds ?? challenge.elapsedSeconds,
-          stakeAmount: runSnapshot?.stakeAmount ?? challenge.stakeAmount,
-          stakeLocked: runSnapshot?.stakeLocked ?? challenge.stakeLocked,
+          stakeAmount: mode === 'online' ? 0 : (runSnapshot?.stakeAmount ?? challenge.stakeAmount),
+          stakeLocked: mode === 'online' ? false : (runSnapshot?.stakeLocked ?? challenge.stakeLocked),
           checkpointsCount: runSnapshot?.checkpointsCount ?? challenge.checkpointsCount,
           status: runSnapshot?.status ?? 'audit',
           eventType: entry.type,
@@ -401,6 +475,14 @@ export default function App() {
           honorDelta: entry.honorDelta,
           txHash: hash,
           timestampUtc: ts,
+          roomId: runSnapshot?.roomId ?? challenge.roomId ?? null,
+          proofMediaUrl: entry.proofMediaUrl ?? runSnapshot?.proofMediaUrl,
+          proofMediaType: entry.proofMediaType ?? runSnapshot?.proofMediaType,
+          verdict: runSnapshot?.verdict ?? entry.verdict,
+          verdictBreakdown: runSnapshot?.verdictBreakdown ?? entry.verdictBreakdown,
+          forfeitReason: runSnapshot?.forfeitReason ?? entry.forfeitReason,
+          forfeitAdvice: runSnapshot?.forfeitAdvice ?? entry.forfeitAdvice,
+          retryReminderActive: runSnapshot?.retryReminderActive ?? entry.retryReminderActive,
         }).then((insertedId) => {
           if (insertedId && runSnapshot?.status === 'active') {
             setActiveRunId(insertedId);
@@ -418,8 +500,11 @@ export default function App() {
       setHonor(account.honor);
       setAccuracy(account.accuracy);
       setWalletBalance(account.walletBalance);
+      setHasActiveRun(false);
       setChallenge(createFreshChallenge(account));
       setActiveRunId(null);
+      setRunHistory([]);
+      setLastVerdict(null);
       setCustomBlueprints([]);
       setFriendships([]);
       setMyRooms([]);
@@ -457,7 +542,10 @@ export default function App() {
       sessionStorage.removeItem('supabase.auth.token');
     }
     setUser(null);
+    setHasActiveRun(false);
     setActiveRunId(null);
+    setRunHistory([]);
+    setLastVerdict(null);
     setCustomBlueprints([]);
     setFriendships([]);
     setMyRooms([]);
@@ -470,6 +558,7 @@ export default function App() {
     setRoomInvites([]);
     setNewChallengeOpen(false);
     setCheckInOpen(false);
+    setForfeitModalOpen(false);
     navigateTo('/');
     showNotice('Signed out cleanly.');
   }, [navigateTo, showNotice]);
@@ -501,74 +590,54 @@ export default function App() {
     });
   }, [user]);
 
-  const handleSlingProof = useCallback(() => {
-    const nextCheckpoints = challenge.checkpointsCount + 1;
-    const nextHonor = Math.min(100, honor + 1);
-    const nextElo = elo + 4;
-    const nextExp = (user?.exp ?? 0) + 25;
-    const nextRp = (user?.rp ?? 0) + 10;
-    const nextLevel = Math.max(1, Math.floor(nextExp / 100) + 1);
-
-    setChallenge((prev) => ({
-      ...prev,
-      checkpointsCount: nextCheckpoints,
-    }));
-    setHonor(nextHonor);
-    setElo(nextElo);
-    setUser((prev) =>
-      prev
-        ? {
-            ...prev,
-            level: nextLevel,
-            exp: nextExp,
-            rp: nextRp,
-            elo: nextElo,
-            honor: nextHonor,
-            tierLabel: deriveTierLabel(nextElo, nextLevel),
-          }
-        : prev
-    );
-
-    if (user && user.mode !== 'guest') {
-      void updateUserProfileInDb(user.id, {
-        level: nextLevel,
-        exp: nextExp,
-        rp: nextRp,
-        elo: nextElo,
-        honor: nextHonor,
+  const handleExtendTime = useCallback(
+    (extraMinutes: number) => {
+      const extraSecs = Math.max(60, Math.round(extraMinutes) * 60);
+      setChallenge((prev) => {
+        const nextTarget = prev.targetSeconds + extraSecs;
+        const newCalc = calculateDifficultyAndElo(
+          prev.category,
+          Math.round(nextTarget / 60)
+        );
+        if (user && user.mode !== 'guest' && activeRunIdRef.current) {
+          void updateRunInDb(activeRunIdRef.current, user.id, {
+            targetSeconds: nextTarget,
+          });
+        }
+        return {
+          ...prev,
+          targetSeconds: nextTarget,
+          difficulty: prev.matchMode === 'online' ? newCalc.difficulty : prev.difficulty,
+        };
       });
-      if (activeRunIdRef.current) {
-        void updateRunInDb(activeRunIdRef.current, user.id, {
-          elapsedSeconds: challenge.elapsedSeconds,
-          checkpointsCount: nextCheckpoints,
-        });
-      }
-    }
+      showNotice(`Extended target time by +${Math.max(1, Math.round(extraMinutes))}m.`);
+    },
+    [showNotice, user]
+  );
 
-    appendAudit({
-      type: 'Sling Proof',
-      summary: `Checkpoint proof logged for ${challenge.title}`,
-      amountDelta: 0,
-      eloDelta: 4,
-      honorDelta: 1,
-    });
-    showNotice('Proof logged with timestamp lock (+4 ELO, +25 EXP).');
-  }, [appendAudit, challenge.checkpointsCount, challenge.elapsedSeconds, challenge.title, elo, honor, showNotice, user]);
-
+  // Unified Checkpoint & Sling Proof Handler (Mode-Scoped ELO + Flexible Media)
   const handleCheckInSubmit = useCallback(
-    (note: string) => {
+    (payload: { note: string; mediaUrl?: string; mediaType?: 'image' | 'video' }) => {
       const nextCount = challenge.checkpointsCount + 1;
-      const nextElapsed = Math.min(challenge.targetSeconds, challenge.elapsedSeconds + 120);
-      const nextElo = elo + 8;
+      const isOnline = challenge.matchMode === 'online';
+      const dynamic = calculateDifficultyAndElo(
+        challenge.category,
+        Math.round(challenge.targetSeconds / 60)
+      );
+      const eloGain = isOnline ? dynamic.checkpointBonusElo : 0;
+      const nextElo = elo + eloGain;
       const nextHonor = Math.min(100, honor + 1);
-      const nextExp = (user?.exp ?? 0) + 40;
-      const nextRp = (user?.rp ?? 0) + 15;
+      const nextExp = (user?.exp ?? 0) + 30;
+      const nextRp = (user?.rp ?? 0) + (isOnline ? 12 : 0);
       const nextLevel = Math.max(1, Math.floor(nextExp / 100) + 1);
+      const nextMediaUrl = payload.mediaUrl ?? challenge.proofMediaUrl;
+      const nextMediaType = payload.mediaType ?? challenge.proofMediaType;
 
       setChallenge((prev) => ({
         ...prev,
         checkpointsCount: nextCount,
-        elapsedSeconds: nextElapsed,
+        proofMediaUrl: nextMediaUrl,
+        proofMediaType: nextMediaType,
       }));
       setElo(nextElo);
       setHonor(nextHonor);
@@ -596,39 +665,127 @@ export default function App() {
         });
         if (activeRunIdRef.current) {
           void updateRunInDb(activeRunIdRef.current, user.id, {
-            elapsedSeconds: nextElapsed,
+            elapsedSeconds: challenge.elapsedSeconds,
             checkpointsCount: nextCount,
+            proofMediaUrl: nextMediaUrl ?? '',
+            proofMediaType: nextMediaType ?? '',
           });
         }
       }
 
       appendAudit({
         type: 'Checkpoint Proof',
-        summary: `Checkpoint #${nextCount}: ${note}`,
+        summary: `Checkpoint & Sling Proof #${nextCount}: ${payload.note}`,
         amountDelta: 0,
-        eloDelta: 8,
+        eloDelta: eloGain,
         honorDelta: 1,
+        matchMode: challenge.matchMode,
+        proofMediaUrl: payload.mediaUrl ?? '',
+        proofMediaType: payload.mediaType ?? '',
       });
-      showNotice(`Checkpoint #${nextCount} verified and logged to Audit.`);
+
+      showNotice(
+        isOnline
+          ? `Proof #${nextCount} logged (+${eloGain} ELO, +1 Honor).`
+          : `Proof #${nextCount} logged (+1 Honor, +30 EXP).`
+      );
     },
-    [appendAudit, challenge.checkpointsCount, challenge.elapsedSeconds, challenge.targetSeconds, elo, honor, showNotice, user]
+    [
+      appendAudit,
+      challenge.category,
+      challenge.checkpointsCount,
+      challenge.elapsedSeconds,
+      challenge.matchMode,
+      challenge.proofMediaType,
+      challenge.proofMediaUrl,
+      challenge.targetSeconds,
+      elo,
+      honor,
+      showNotice,
+      user,
+    ]
   );
 
+  // Complete Run: records ACTUAL elapsed time + computes Chess-Style Verdict + Mode-Scoped rewards
   const handleCompleteRun = useCallback(() => {
-    const stakeRefund = challenge.stakeLocked ? challenge.stakeAmount : 0;
+    const actualSeconds = Math.max(1, challenge.elapsedSeconds);
+    const isOnline = challenge.matchMode === 'online';
+    const dynamic = calculateDifficultyAndElo(
+      challenge.category,
+      Math.round(challenge.targetSeconds / 60)
+    );
+
+    const evalRes = evaluateCompletionVerdict({
+      actualSeconds,
+      targetSeconds: challenge.targetSeconds,
+      difficulty: challenge.difficulty,
+      category: challenge.category,
+      checkpointsCount: challenge.checkpointsCount,
+      historicalRuns: runHistory,
+    });
+
+    const verdictFactor =
+      evalRes.verdict === 'Brilliant'
+        ? 1.25
+        : evalRes.verdict === 'Great'
+          ? 1.1
+          : evalRes.verdict === 'Solid'
+            ? 1.0
+            : evalRes.verdict === 'Inaccuracy'
+              ? 0.65
+              : evalRes.verdict === 'Mistake'
+                ? 0.35
+                : 0.1;
+
+    const eloGain = isOnline ? Math.max(2, Math.round(dynamic.eloReward * verdictFactor)) : 0;
+    const stakeRefund = !isOnline && challenge.stakeLocked ? challenge.stakeAmount : 0;
     const nextWallet = walletBalance + stakeRefund;
-    const nextElo = elo + 18;
+    const nextElo = elo + eloGain;
     const nextHonor = Math.min(100, honor + 2);
     const nextExp = (user?.exp ?? 0) + 65;
-    const nextRp = (user?.rp ?? 0) + 25;
+    const nextRp = (user?.rp ?? 0) + (isOnline ? 25 : 0);
     const nextLevel = Math.max(1, Math.floor(nextExp / 100) + 1);
+
+    const completedRecord: RunRecord = {
+      id: activeRunIdRef.current || `run-${Date.now()}`,
+      title: challenge.title,
+      category: challenge.category,
+      difficulty: challenge.difficulty,
+      matchMode: challenge.matchMode,
+      targetSeconds: challenge.targetSeconds,
+      elapsedSeconds: actualSeconds,
+      checkpointsCount: challenge.checkpointsCount,
+      status: 'completed',
+      eloDelta: eloGain,
+      honorDelta: 2,
+      amountDelta: stakeRefund,
+      verdict: evalRes.verdict,
+      verdictBreakdown: evalRes.breakdown,
+      proofMediaUrl: challenge.proofMediaUrl ?? '',
+      proofMediaType: challenge.proofMediaType ?? '',
+      createdAt: new Date().toISOString(),
+    };
+
+    const summary = `Completed ${challenge.title} at ${formatDurationShort(actualSeconds)} / ${formatDurationShort(challenge.targetSeconds)} — Verdict: ${evalRes.verdict}${isOnline ? ` (+${eloGain} ELO)` : stakeRefund > 0 ? ` (₹${stakeRefund} returned)` : ''}`;
 
     setChallenge((prev) => ({
       ...prev,
       isRunning: false,
       stakeLocked: false,
-      elapsedSeconds: prev.targetSeconds,
+      elapsedSeconds: actualSeconds,
     }));
+    setHasActiveRun(false);
+    setRunHistory((prev) => [completedRecord, ...prev.filter((r) => r.id !== completedRecord.id)]);
+    setLastVerdict({
+      runTitle: challenge.title,
+      verdict: evalRes.verdict,
+      breakdown: evalRes.breakdown,
+      actualSeconds,
+      targetSeconds: challenge.targetSeconds,
+      difficulty: challenge.difficulty,
+      matchMode: challenge.matchMode,
+      eloDelta: eloGain,
+    });
     setWalletBalance(nextWallet);
     setElo(nextElo);
     setHonor(nextHonor);
@@ -647,6 +804,7 @@ export default function App() {
         : prev
     );
 
+    const hadDbRun = Boolean(activeRunIdRef.current);
     if (user && user.mode !== 'guest') {
       void updateUserProfileInDb(user.id, {
         level: nextLevel,
@@ -660,11 +818,19 @@ export default function App() {
       if (activeRunIdRef.current) {
         void updateRunInDb(activeRunIdRef.current, user.id, {
           status: 'completed',
-          elapsedSeconds: challenge.targetSeconds,
+          eventType: 'Completed Run',
+          summary,
+          elapsedSeconds: actualSeconds,
+          targetSeconds: challenge.targetSeconds,
+          checkpointsCount: challenge.checkpointsCount,
           stakeLocked: false,
-          eloDelta: 18,
+          eloDelta: eloGain,
           honorDelta: 2,
           amountDelta: stakeRefund,
+          verdict: evalRes.verdict,
+          verdictBreakdown: evalRes.breakdown,
+          proofMediaUrl: challenge.proofMediaUrl ?? '',
+          proofMediaType: challenge.proofMediaType ?? '',
         });
         setActiveRunId(null);
       }
@@ -673,91 +839,185 @@ export default function App() {
     appendAudit(
       {
         type: 'Completed Run',
-        summary: `Completed sprint: ${challenge.title} (+18 ELO, +65 EXP${stakeRefund > 0 ? `, ₹${stakeRefund} stake returned` : ''})`,
+        summary,
         amountDelta: stakeRefund,
-        eloDelta: 18,
+        eloDelta: eloGain,
         honorDelta: 2,
+        matchMode: challenge.matchMode,
+        verdict: evalRes.verdict,
+        verdictBreakdown: evalRes.breakdown,
+        proofMediaUrl: challenge.proofMediaUrl ?? '',
+        proofMediaType: challenge.proofMediaType ?? '',
       },
       {
         status: 'completed',
-        elapsedSeconds: challenge.targetSeconds,
+        elapsedSeconds: actualSeconds,
         stakeLocked: false,
+        verdict: evalRes.verdict,
+        verdictBreakdown: evalRes.breakdown,
+        skipDbInsert: hadDbRun,
       }
     );
-    showNotice('Sprint completed & persisted (+18 ELO, +65 EXP).');
-  }, [appendAudit, challenge.stakeAmount, challenge.stakeLocked, challenge.targetSeconds, challenge.title, elo, honor, showNotice, user, walletBalance]);
+    showNotice(`Run completed at ${formatDurationShort(actualSeconds)} — Verdict: ${evalRes.verdict}!`);
+  }, [
+    appendAudit,
+    challenge,
+    elo,
+    honor,
+    runHistory,
+    showNotice,
+    user,
+    walletBalance,
+  ]);
 
-  const handleForfeit = useCallback(() => {
-    const nextHonor = Math.max(0, honor - 3);
-    const nextAccuracy = Math.max(0, accuracy - 4);
-    const nextElo = Math.max(800, elo - 15);
-    const lostStake = challenge.stakeLocked ? challenge.stakeAmount : 0;
+  // Forfeit with Reflection: preserves ACTUAL elapsed time, stores reason + advice + reminder
+  const handleConfirmForfeit = useCallback(
+    (payload: { reason: string; advice: string; retryReminderActive: boolean }) => {
+      const actualSeconds = Math.max(0, challenge.elapsedSeconds);
+      const isOnline = challenge.matchMode === 'online';
+      const dynamic = calculateDifficultyAndElo(
+        challenge.category,
+        Math.round(challenge.targetSeconds / 60)
+      );
+      const eloPenalty = isOnline ? dynamic.eloPenalty : 0;
+      const lostStake = !isOnline && challenge.stakeLocked ? challenge.stakeAmount : 0;
 
-    setChallenge((prev) => ({
-      ...prev,
-      elapsedSeconds: 0,
-      checkpointsCount: 0,
-      isRunning: false,
-      forfeited: true,
-      stakeLocked: false,
-    }));
-    setHonor(nextHonor);
-    setAccuracy(nextAccuracy);
-    setElo(nextElo);
-    setUser((prev) =>
-      prev
-        ? {
-            ...prev,
-            elo: nextElo,
-            honor: nextHonor,
-            accuracy: nextAccuracy,
-            tierLabel: deriveTierLabel(nextElo, prev.level),
-          }
-        : prev
-    );
+      const nextHonor = Math.max(0, honor - 3);
+      const nextAccuracy = Math.max(0, accuracy - 4);
+      const nextElo = Math.max(800, elo - eloPenalty);
 
-    if (user && user.mode !== 'guest') {
-      void updateUserProfileInDb(user.id, {
-        elo: nextElo,
-        honor: nextHonor,
-        accuracy: nextAccuracy,
-        lockedStake: 0,
-      });
-      if (activeRunIdRef.current) {
-        void updateRunInDb(activeRunIdRef.current, user.id, {
-          status: 'forfeited',
-          elapsedSeconds: 0,
-          stakeLocked: false,
-          eloDelta: -15,
-          honorDelta: -3,
-          amountDelta: -lostStake,
-        });
-        setActiveRunId(null);
-      }
-    }
-
-    appendAudit(
-      {
-        type: 'Forfeit',
-        summary: `Forfeited sprint (timer reset to 00:00): ${challenge.title}`,
-        amountDelta: -lostStake,
-        eloDelta: -15,
+      const forfeitedRecord: RunRecord = {
+        id: activeRunIdRef.current || `forfeit-${Date.now()}`,
+        title: challenge.title,
+        category: challenge.category,
+        difficulty: challenge.difficulty,
+        matchMode: challenge.matchMode,
+        targetSeconds: challenge.targetSeconds,
+        elapsedSeconds: actualSeconds,
+        checkpointsCount: challenge.checkpointsCount,
+        status: 'forfeited',
+        eloDelta: -eloPenalty,
         honorDelta: -3,
-      },
-      { status: 'forfeited', elapsedSeconds: 0, stakeLocked: false }
-    );
-    showNotice('Sprint forfeited — timer reset to 00:00.');
-  }, [accuracy, appendAudit, challenge.stakeAmount, challenge.stakeLocked, challenge.title, elo, honor, showNotice, user]);
+        amountDelta: -lostStake,
+        forfeitReason: payload.reason,
+        forfeitAdvice: payload.advice,
+        retryReminderActive: payload.retryReminderActive,
+        createdAt: new Date().toISOString(),
+      };
+
+      const summary = `Forfeited ${challenge.title} at ${formatDurationShort(actualSeconds)} / ${formatDurationShort(challenge.targetSeconds)} — ${payload.reason}`;
+
+      setChallenge((prev) => ({
+        ...prev,
+        elapsedSeconds: actualSeconds,
+        isRunning: false,
+        forfeited: true,
+        stakeLocked: false,
+      }));
+      setHasActiveRun(false);
+      setRunHistory((prev) => [forfeitedRecord, ...prev.filter((r) => r.id !== forfeitedRecord.id)]);
+      setHonor(nextHonor);
+      setAccuracy(nextAccuracy);
+      setElo(nextElo);
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              elo: nextElo,
+              honor: nextHonor,
+              accuracy: nextAccuracy,
+              tierLabel: deriveTierLabel(nextElo, prev.level),
+            }
+          : prev
+      );
+
+      const hadDbRun = Boolean(activeRunIdRef.current);
+      if (user && user.mode !== 'guest') {
+        void updateUserProfileInDb(user.id, {
+          elo: nextElo,
+          honor: nextHonor,
+          accuracy: nextAccuracy,
+          lockedStake: 0,
+        });
+        if (activeRunIdRef.current) {
+          void updateRunInDb(activeRunIdRef.current, user.id, {
+            status: 'forfeited',
+            eventType: 'Forfeit',
+            summary,
+            elapsedSeconds: actualSeconds,
+            targetSeconds: challenge.targetSeconds,
+            stakeLocked: false,
+            eloDelta: -eloPenalty,
+            honorDelta: -3,
+            amountDelta: -lostStake,
+            forfeitReason: payload.reason,
+            forfeitAdvice: payload.advice,
+            retryReminderActive: payload.retryReminderActive,
+          });
+          setActiveRunId(null);
+        }
+      }
+
+      appendAudit(
+        {
+          type: 'Forfeit',
+          summary,
+          amountDelta: -lostStake,
+          eloDelta: -eloPenalty,
+          honorDelta: -3,
+          matchMode: challenge.matchMode,
+          forfeitReason: payload.reason,
+          forfeitAdvice: payload.advice,
+          retryReminderActive: payload.retryReminderActive,
+        },
+        {
+          status: 'forfeited',
+          elapsedSeconds: actualSeconds,
+          stakeLocked: false,
+          forfeitReason: payload.reason,
+          forfeitAdvice: payload.advice,
+          retryReminderActive: payload.retryReminderActive,
+          skipDbInsert: hadDbRun,
+        }
+      );
+
+      showNotice(
+        `Forfeit logged at ${formatDurationShort(actualSeconds)}.${
+          payload.retryReminderActive ? ' Retry reminder saved.' : ''
+        }`
+      );
+    },
+    [accuracy, appendAudit, challenge, elo, honor, showNotice, user]
+  );
+
+  const handleDeleteForfeitRun = useCallback(
+    (runId: string) => {
+      setRunHistory((prev) => prev.filter((r) => r.id !== runId));
+      if (user && user.mode !== 'guest') {
+        void deleteRunInDb(runId, user.id);
+      }
+      showNotice('Saved forfeit entry deleted.');
+    },
+    [showNotice, user]
+  );
 
   const handleChangeStakeAmount = useCallback((nextAmount: number) => {
-    setChallenge((prev) => (prev.stakeLocked ? prev : { ...prev, stakeAmount: nextAmount }));
+    setChallenge((prev) =>
+      prev.stakeLocked || prev.matchMode === 'online'
+        ? prev
+        : { ...prev, stakeAmount: nextAmount }
+    );
   }, []);
 
   const handleToggleStake = useCallback(
     (nextLocked: boolean) => {
+      if (challenge.matchMode === 'online') {
+        showNotice('Monetary stakes are disabled in Online Ranked mode.');
+        return;
+      }
       if (nextLocked === challenge.stakeLocked) return;
       if (nextLocked && walletBalance < challenge.stakeAmount) {
-        showNotice('Vault balance is ₹0 or below stake — add funds in Audit to lock a stake.');
+        showNotice('Vault balance is ₹0 or below stake — add funds in Audit to lock a personal stake.');
         return;
       }
       const nextWallet = nextLocked
@@ -784,19 +1044,29 @@ export default function App() {
       appendAudit({
         type: 'Escrow Lock',
         summary: nextLocked
-          ? `Locked ₹${challenge.stakeAmount} stake for ${challenge.title}`
-          : `Released ₹${challenge.stakeAmount} stake back to vault`,
+          ? `Locked ₹${challenge.stakeAmount} personal vault stake for ${challenge.title}`
+          : `Released ₹${challenge.stakeAmount} personal stake back to vault`,
         amountDelta: nextLocked ? -challenge.stakeAmount : challenge.stakeAmount,
         eloDelta: 0,
         honorDelta: 0,
+        matchMode: 'personal',
       });
       showNotice(
         nextLocked
-          ? `₹${challenge.stakeAmount} stake locked for sprint.`
-          : `₹${challenge.stakeAmount} released back to your vault.`
+          ? `₹${challenge.stakeAmount} personal stake locked for sprint.`
+          : `₹${challenge.stakeAmount} released back to your personal vault.`
       );
     },
-    [appendAudit, challenge.stakeAmount, challenge.stakeLocked, challenge.title, showNotice, user, walletBalance]
+    [
+      appendAudit,
+      challenge.matchMode,
+      challenge.stakeAmount,
+      challenge.stakeLocked,
+      challenge.title,
+      showNotice,
+      user,
+      walletBalance,
+    ]
   );
 
   const handleAddVaultFunds = useCallback(
@@ -815,6 +1085,7 @@ export default function App() {
         amountDelta: amount,
         eloDelta: 0,
         honorDelta: 0,
+        matchMode: 'personal',
       });
       showNotice(`Added ₹${amount} to personal vault.`);
     },
@@ -861,41 +1132,47 @@ export default function App() {
       category: string;
       durationMinutes: number;
       stakeAmount: number;
-      difficulty: 'Hard' | 'Extreme' | 'Mythic';
+      difficulty: DifficultyTier;
+      matchMode?: MatchMode;
       saveAsBlueprint?: boolean;
     }) => {
-      const ratingPrefix =
-        data.difficulty === 'Mythic' ? '2100' : data.difficulty === 'Extreme' ? '1850' : '1400';
+      const mode: MatchMode = data.matchMode === 'online' ? 'online' : 'personal';
+      const safeStake = mode === 'personal' ? Math.max(0, data.stakeAmount) : 0;
+      const dynamic = calculateDifficultyAndElo(data.category, data.durationMinutes);
+      const effectiveDifficulty = mode === 'online' ? dynamic.difficulty : data.difficulty;
+
       const nextChallenge: Challenge = {
         id: `chal-${Date.now()}`,
         title: data.title,
         category: data.category,
-        ratingTier: `${ratingPrefix} · ${data.difficulty}`,
-        difficulty: data.difficulty,
+        ratingTier: `${elo} · ${effectiveDifficulty}`,
+        difficulty: effectiveDifficulty,
         levelBadge: user ? `Level ${user.level} · ${user.exp} EXP` : 'Level 1 · 0 EXP',
+        matchMode: mode,
         targetSeconds: data.durationMinutes * 60,
         elapsedSeconds: 0,
         ghostPacePercent: 75,
-        stakeAmount: data.stakeAmount,
+        stakeAmount: safeStake,
         stakeLocked: false,
         isRunning: true,
         forfeited: false,
         checkpointsCount: 0,
-        matchMode: 'personal',
       };
       setChallenge(nextChallenge);
+      setHasActiveRun(true);
+      setLastVerdict(null);
 
       if (data.saveAsBlueprint) {
         const bpDraft: Omit<BlueprintItem, 'id'> = {
           title: data.title,
           category: data.category,
-          eloRequirement: Number(ratingPrefix),
-          difficulty: data.difficulty,
+          eloRequirement: 1000,
+          difficulty: effectiveDifficulty,
           durationMinutes: data.durationMinutes,
-          defaultStake: data.stakeAmount,
-          trackType: 'Track 1 Checkpoint Proof (EXIF + UTC)',
+          defaultStake: 0,
+          trackType: 'Track 1 Checkpoint & Sling Proof',
           completionRate: '100%',
-          description: `Custom ${data.durationMinutes}-minute ${data.difficulty} sprint in ${data.category}.`,
+          description: `Custom ${data.durationMinutes}-minute ${effectiveDifficulty} sprint in ${data.category}.`,
           isCustom: true,
         };
         if (user && user.mode !== 'guest') {
@@ -915,10 +1192,11 @@ export default function App() {
       appendAudit(
         {
           type: 'Challenge Start',
-          summary: `Started sprint: ${data.title} (${data.durationMinutes}m · ₹${data.stakeAmount})`,
+          summary: `Started ${mode === 'online' ? 'Online Ranked' : 'Personal'} sprint: ${data.title} (${data.durationMinutes}m${safeStake > 0 ? ` · ₹${safeStake}` : ''})`,
           amountDelta: 0,
           eloDelta: 0,
           honorDelta: 0,
+          matchMode: mode,
         },
         {
           ...nextChallenge,
@@ -926,19 +1204,43 @@ export default function App() {
         }
       );
       handleSelectTab('Arena');
-      showNotice(`Launched "${data.title}" in Arena.`);
+      showNotice(`Launched "${data.title}" (${mode === 'online' ? 'Online Ranked' : 'Personal'}) in Arena.`);
     },
-    [appendAudit, handleSelectTab, showNotice, user]
+    [appendAudit, elo, handleSelectTab, showNotice, user]
+  );
+
+  const handleRetryRun = useCallback(
+    (run: RunRecord) => {
+      setRunHistory((prev) =>
+        prev.map((r) => (r.id === run.id ? { ...r, retryReminderActive: false } : r))
+      );
+      if (user && user.mode !== 'guest') {
+        void updateRunInDb(run.id, user.id, { retryReminderActive: false });
+      }
+      const mins = Math.max(5, Math.round(run.targetSeconds / 60));
+      const dyn = calculateDifficultyAndElo(run.category, mins);
+      handleCreateChallenge({
+        title: run.title,
+        category: run.category,
+        durationMinutes: mins,
+        stakeAmount: 0,
+        difficulty: dyn.difficulty,
+        matchMode: run.matchMode,
+      });
+    },
+    [handleCreateChallenge, user]
   );
 
   const handleLaunchBlueprint = useCallback(
     (bp: BlueprintItem) => {
+      const dyn = calculateDifficultyAndElo(bp.category, bp.durationMinutes);
       handleCreateChallenge({
         title: bp.title,
         category: bp.category,
         durationMinutes: bp.durationMinutes,
-        stakeAmount: bp.defaultStake,
-        difficulty: bp.difficulty === 'Standard' ? 'Hard' : bp.difficulty,
+        stakeAmount: 0,
+        difficulty: dyn.difficulty,
+        matchMode: 'online',
       });
     },
     [handleCreateChallenge]
@@ -1028,9 +1330,8 @@ export default function App() {
       name: string;
       description: string;
       category: string;
-      difficulty: 'Standard' | 'Hard' | 'Extreme' | 'Mythic';
+      difficulty: DifficultyTier;
       durationMinutes: number;
-      defaultStake: number;
       eloFloor: number;
       maxSeats: number;
       isPublic: boolean;
@@ -1125,29 +1426,70 @@ export default function App() {
     [showNotice, user]
   );
 
-  const handleChallengeCompetitor = useCallback(
-    (seat: RoomSeat) => {
-      setFeed((prev) => [
-        {
-          id: `feed-duel-${Date.now()}`,
-          kind: 'challenge',
-          icon: 'swords',
-          title: `Outgoing Duel to ${seat.handle}`,
-          description: `Challenged Seat #${seat.seatNumber}/10 (${seat.activeChallenge}) • ${seat.elo} ELO`,
-          mobileDescription: `${seat.handle} • Seat #${seat.seatNumber}`,
-          tabletDescription: `${seat.handle} • ${seat.elo} ELO`,
-          idleLabel: 'Withdraw',
-          mobileIdleLabel: 'Cancel',
-          settledLabel: 'Withdrawn',
-          tabletSettledLabel: 'Cancelled',
-          status: 'idle',
-        },
-        ...prev,
-      ]);
-      handleSelectTab('Arena');
-      showNotice(`Duel issued to ${seat.handle} for Seat #${seat.seatNumber}.`);
+  // Synchronized Room Timer & Unanimous Pause Callbacks
+  const handleStartOrResumeRoomTimer = useCallback(
+    async (roomId: string) => {
+      if (!user || user.mode === 'guest') return;
+      const res = await startOrResumeRoomTimerInDb(roomId);
+      if (!res.ok) {
+        showNotice(res.error || 'Could not start shared timer.');
+        return;
+      }
+      await refreshActiveRoomState(roomId, user.id);
+      showNotice('Synchronized room timer running across all members.');
     },
-    [handleSelectTab, showNotice]
+    [refreshActiveRoomState, showNotice, user]
+  );
+
+  const handleVoteRoomPause = useCallback(
+    async (roomId: string, vote: boolean) => {
+      if (!user || user.mode === 'guest') return;
+      const res = await voteRoomPauseInDb(roomId, vote);
+      if (!res.ok) {
+        showNotice(res.error || 'Could not submit pause vote.');
+        return;
+      }
+      await refreshActiveRoomState(roomId, user.id);
+      if (res.paused) {
+        showNotice('Unanimous agreement reached — shared room timer paused.');
+      } else if (vote) {
+        const remaining = Math.max(0, (res.totalMembers ?? 0) - (res.yesVotes ?? 0));
+        showNotice(
+          `Pause vote recorded (${res.yesVotes}/${res.totalMembers}). ${remaining} more needed.`
+        );
+      } else {
+        showNotice('Pause vote withdrawn.');
+      }
+    },
+    [refreshActiveRoomState, showNotice, user]
+  );
+
+  const handleExtendRoomTimer = useCallback(
+    async (roomId: string, extraMinutes: number) => {
+      if (!user || user.mode === 'guest') return;
+      const res = await extendRoomTimerInDb(roomId, extraMinutes * 60);
+      if (!res.ok) {
+        showNotice(res.error || 'Could not extend room timer.');
+        return;
+      }
+      await refreshActiveRoomState(roomId, user.id);
+      showNotice(`Extended room timer by +${extraMinutes}m.`);
+    },
+    [refreshActiveRoomState, showNotice, user]
+  );
+
+  const handleResetRoomTimer = useCallback(
+    async (roomId: string) => {
+      if (!user || user.mode === 'guest') return;
+      const res = await resetRoomTimerInDb(roomId);
+      if (!res.ok) {
+        showNotice(res.error || 'Could not reset room timer.');
+        return;
+      }
+      await refreshActiveRoomState(roomId, user.id);
+      showNotice('Synchronized room timer reset to 00:00.');
+    },
+    [refreshActiveRoomState, showNotice, user]
   );
 
   const handleVerifyReview = useCallback(
@@ -1213,6 +1555,7 @@ export default function App() {
         amountDelta: 0,
         eloDelta: 0,
         honorDelta: 1,
+        matchMode: 'online',
       });
       showNotice(`Invite accepted — ${invite.seatLabel} reserved for ${invite.challengeTitle}.`);
     },
@@ -1232,6 +1575,7 @@ export default function App() {
         amountDelta: 0,
         eloDelta: 0,
         honorDelta: 0,
+        matchMode: 'online',
       });
       showNotice('Invite shredded and dismissed.');
     },
@@ -1244,8 +1588,9 @@ export default function App() {
         title: invite.challengeTitle,
         category: invite.category,
         durationMinutes: invite.durationMinutes,
-        stakeAmount: invite.stakeAmount,
+        stakeAmount: 0,
         difficulty: invite.difficulty,
+        matchMode: 'online',
       });
     },
     [handleCreateChallenge]
@@ -1256,41 +1601,8 @@ export default function App() {
     showNotice('Sample room invite tickets loaded.');
   }, [showNotice]);
 
-  const handleAcceptFriendship = useCallback(
-    (friendship: FriendshipRecord) => {
-      // Accept the friendship request
-      if (!supabase) return;
-      void supabase
-        .from('friendships')
-        .update({ status: 'accepted' })
-        .eq('id', friendship.id);
-      // Update local state
-      setFriendships((prev) =>
-        prev.map((f) => (f.id === friendship.id ? { ...f, status: 'accepted' } : f))
-      );
-      showNotice(`Friend request accepted — @${friendship.friend.username} is now a friend.`);
-    },
-    []
-  );
-
-  const handleDeclineFriendship = useCallback(
-    (friendshipId: string) => {
-      // Decline the friendship request
-      if (!supabase) return;
-      void supabase
-        .from('friendships')
-        .update({ status: 'declined' })
-        .eq('id', friendshipId);
-      // Update local state
-      setFriendships((prev) =>
-        prev.map((f) => (f.id === friendshipId ? { ...f, status: 'declined' } : f))
-      );
-      showNotice('Friend request declined.');
-    },
-    []
-  );
-
   const pendingInvitesCount = roomInvites.filter((i) => i.status === 'pending').length;
+  const totalNotificationsBadge = pendingInvitesCount + incomingFriendRequestsCount;
 
   const handleChangeGlassStyle = useCallback(
     (next: GlassStyle) => {
@@ -1302,7 +1614,6 @@ export default function App() {
     [showNotice]
   );
 
-  // If user tries to access /dashboard before signing in, render /login with calm prompt
   const effectiveRoute: AppRoute =
     !authInitialized ? 'home' : route === 'dashboard' && !user ? 'login' : route;
   const dashboardGateNotice =
@@ -1357,8 +1668,8 @@ export default function App() {
               elo={elo}
               honor={honor}
               walletBalance={walletBalance}
-              stakeLocked={challenge.stakeLocked}
-              pendingInvitesCount={pendingInvitesCount}
+              stakeLocked={challenge.matchMode === 'personal' && challenge.stakeLocked}
+              pendingInvitesCount={totalNotificationsBadge}
               onSignOut={handleSignOut}
             />
 
@@ -1369,6 +1680,7 @@ export default function App() {
                   glassStyle={glassStyle}
                   tierLabel={user.tierLabel}
                   challenge={challenge}
+                  hasActiveRun={hasActiveRun}
                   elo={elo}
                   honor={honor}
                   accuracy={accuracy}
@@ -1378,9 +1690,13 @@ export default function App() {
                   blueprints={allBlueprints}
                   reviews={reviews}
                   invites={roomInvites}
+                  incomingFriendRequestsCount={incomingFriendRequestsCount}
+                  forfeitReminders={forfeitReminders}
                   auditEntries={auditEntries}
                   onNavigateTab={handleSelectTab}
                   onOpenNewChallenge={() => setNewChallengeOpen(true)}
+                  onRetryRun={handleRetryRun}
+                  onDeleteForfeitRun={handleDeleteForfeitRun}
                 />
               )}
 
@@ -1389,18 +1705,26 @@ export default function App() {
                   user={user}
                   theme={theme}
                   challenge={challenge}
+                  hasActiveRun={hasActiveRun}
+                  blueprints={allBlueprints}
+                  forfeitLogs={forfeitLogs}
+                  lastVerdict={lastVerdict}
                   feed={feed}
                   elo={elo}
                   honor={honor}
                   accuracy={accuracy}
                   walletBalance={walletBalance}
                   utcClock={utcClock}
+                  onLaunchConfiguredRun={(data) => handleCreateChallenge(data)}
                   onOpenNewChallenge={() => setNewChallengeOpen(true)}
                   onOpenCheckIn={() => setCheckInOpen(true)}
                   onToggleDialRun={handleToggleDialRun}
-                  onSlingProof={handleSlingProof}
+                  onExtendTime={handleExtendTime}
                   onCompleteRun={handleCompleteRun}
-                  onForfeit={handleForfeit}
+                  onOpenForfeitModal={() => setForfeitModalOpen(true)}
+                  onRetryForfeit={handleRetryRun}
+                  onDeleteForfeit={handleDeleteForfeitRun}
+                  onDismissVerdict={() => setLastVerdict(null)}
                   onToggleStake={handleToggleStake}
                   onChangeStakeAmount={handleChangeStakeAmount}
                   onFeedArm={handleFeedArm}
@@ -1420,6 +1744,7 @@ export default function App() {
 
               {activeTab === 'Rooms' && (
                 <RoomsView
+                  currentUserId={user.id}
                   currentUsername={user.username}
                   userMode={user.mode}
                   userElo={elo}
@@ -1433,7 +1758,10 @@ export default function App() {
                   onJoinPublicRoom={handleJoinPublicRoom}
                   onJoinRoomByCode={handleJoinRoomByCode}
                   onLeaveRoom={handleLeaveRoom}
-                  onChallengeCompetitor={handleChallengeCompetitor}
+                  onStartOrResumeRoomTimer={handleStartOrResumeRoomTimer}
+                  onVoteRoomPause={handleVoteRoomPause}
+                  onExtendRoomTimer={handleExtendRoomTimer}
+                  onResetRoomTimer={handleResetRoomTimer}
                 />
               )}
 
@@ -1448,25 +1776,33 @@ export default function App() {
               {activeTab === 'Audit' && (
                 <AuditView
                   entries={auditEntries}
+                  runHistory={runHistory}
                   walletBalance={walletBalance}
-                  escrowLocked={challenge.stakeLocked ? challenge.stakeAmount : 0}
+                  escrowLocked={
+                    challenge.matchMode === 'personal' && challenge.stakeLocked
+                      ? challenge.stakeAmount
+                      : 0
+                  }
                   onAddVaultFunds={handleAddVaultFunds}
+                  onRetryRun={handleRetryRun}
+                  onDeleteForfeitRun={handleDeleteForfeitRun}
                 />
               )}
 
               {activeTab === 'Notifications' && (
                 <NotificationsView
                   theme={theme}
+                  currentUserId={user.id}
                   invites={roomInvites}
+                  friendships={friendships}
                   feed={feed}
                   auditEntries={auditEntries}
-                  friendships={friendships}
                   onAcceptInvite={handleAcceptInvite}
                   onDismissInvite={handleDismissInvite}
                   onLaunchAcceptedInvite={handleLaunchAcceptedInvite}
                   onRestoreInvites={handleRestoreInvites}
-                  onAcceptFriendship={handleAcceptFriendship}
-                  onDeclineFriendship={handleDeclineFriendship}
+                  onRespondFriendRequest={handleRespondFriendRequest}
+                  onRemoveFriendship={handleRemoveFriendship}
                 />
               )}
 
@@ -1520,17 +1856,31 @@ export default function App() {
       <NewChallengeModal
         open={newChallengeOpen}
         theme={theme}
+        walletBalance={walletBalance}
         onClose={() => setNewChallengeOpen(false)}
         onCreate={handleCreateChallenge}
       />
 
       <CheckInModal
         open={checkInOpen}
+        userId={user?.id ?? 'guest'}
         challengeTitle={challenge.title}
         utcClock={utcClock}
         checkpointNumber={challenge.checkpointsCount + 1}
         onClose={() => setCheckInOpen(false)}
         onSubmitProof={handleCheckInSubmit}
+      />
+
+      <ForfeitModal
+        open={forfeitModalOpen}
+        challengeTitle={challenge.title}
+        category={challenge.category}
+        difficulty={challenge.difficulty}
+        elapsedSeconds={challenge.elapsedSeconds}
+        targetSeconds={challenge.targetSeconds}
+        checkpointsCount={challenge.checkpointsCount}
+        onClose={() => setForfeitModalOpen(false)}
+        onConfirmForfeit={handleConfirmForfeit}
       />
     </div>
   );

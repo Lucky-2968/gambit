@@ -112,11 +112,11 @@ export const Header: React.FC<HeaderProps> = ({
             }}
             aria-label={
               pendingInvitesCount > 0
-                ? `Open notifications (${pendingInvitesCount} pending room invites)`
+                ? `Open notifications (${pendingInvitesCount} pending)`
                 : 'Open notifications'
             }
             aria-pressed={activeTab === 'Notifications'}
-            title="Notifications & Room Invites"
+            title="Notifications"
             className={`relative w-9 h-9 rounded-full border flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
               activeTab === 'Notifications'
                 ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border-burnished-amber'
