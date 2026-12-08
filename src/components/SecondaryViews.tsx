@@ -4,7 +4,7 @@ import {
   formatDurationShort,
   TOPIC_CATEGORIES,
 } from '../lib/difficulty';
-import { isSafeMediaUrl } from '../lib/gambitSupabase';
+import { formatFileSize, isSafeMediaUrl } from '../lib/gambitSupabase';
 import {
   ArenaRoom,
   AuditEntry,
@@ -1220,6 +1220,38 @@ export const AuditView: React.FC<AuditViewProps> = ({
                       {run.forfeitAdvice}
                     </p>
                   )}
+                  {run.proofMediaUrl && isSafeMediaUrl(run.proofMediaUrl) && (
+                    <div className="mt-1">
+                      {run.proofMediaType === 'video' ? (
+                        <video
+                          src={run.proofMediaUrl}
+                          controls
+                          playsInline
+                          className="w-full max-h-36 rounded-md object-cover bg-black"
+                        />
+                      ) : run.proofMediaType === 'file' ? (
+                        <a
+                          href={run.proofMediaUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          download={run.proofFileName || undefined}
+                          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-high font-mono text-[11px] text-burnished-amber hover:border-burnished-amber"
+                        >
+                          <SketchIcon name="description" className="text-[15px]" />
+                          <span className="truncate max-w-[220px]">
+                            {run.proofFileName || 'Attached proof file'}
+                          </span>
+                          {run.proofFileSize ? <span>({formatFileSize(run.proofFileSize)})</span> : null}
+                        </a>
+                      ) : (
+                        <img
+                          src={run.proofMediaUrl}
+                          alt={run.proofFileName || `Proof for ${run.title}`}
+                          className="w-full max-h-36 rounded-md object-cover"
+                        />
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between gap-2">
@@ -1302,10 +1334,24 @@ export const AuditView: React.FC<AuditViewProps> = ({
                         playsInline
                         className="w-full max-h-40 rounded-md object-cover bg-black"
                       />
+                    ) : run.proofMediaType === 'file' ? (
+                      <a
+                        href={run.proofMediaUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        download={run.proofFileName || undefined}
+                        className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-high font-mono text-[11px] text-burnished-amber hover:border-burnished-amber"
+                      >
+                        <SketchIcon name="description" className="text-[16px]" />
+                        <span className="truncate max-w-[240px]">
+                          {run.proofFileName || 'Attached proof file'}
+                        </span>
+                        {run.proofFileSize ? <span>({formatFileSize(run.proofFileSize)})</span> : null}
+                      </a>
                     ) : (
                       <img
                         src={run.proofMediaUrl}
-                        alt={`Proof for ${run.title}`}
+                        alt={run.proofFileName || `Proof for ${run.title}`}
                         className="w-full max-h-40 rounded-md object-cover"
                       />
                     )}
@@ -1365,7 +1411,41 @@ export const AuditView: React.FC<AuditViewProps> = ({
                     </td>
                     <td className="py-gutter-md px-gutter-md font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
                       <div>{entry.summary}</div>
-                      <div className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      {entry.proofMediaUrl && isSafeMediaUrl(entry.proofMediaUrl) && (
+                        <div className="mt-1.5">
+                          {entry.proofMediaType === 'video' ? (
+                            <video
+                              src={entry.proofMediaUrl}
+                              controls
+                              playsInline
+                              className="w-36 h-20 rounded object-cover bg-black"
+                            />
+                          ) : entry.proofMediaType === 'file' ? (
+                            <a
+                              href={entry.proofMediaUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              download={entry.proofFileName || undefined}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[11px] text-burnished-amber hover:border-burnished-amber"
+                            >
+                              <SketchIcon name="description" className="text-[14px]" />
+                              <span className="truncate max-w-[200px]">
+                                {entry.proofFileName || 'Proof document'}
+                              </span>
+                              {entry.proofFileSize ? (
+                                <span>({formatFileSize(entry.proofFileSize)})</span>
+                              ) : null}
+                            </a>
+                          ) : (
+                            <img
+                              src={entry.proofMediaUrl}
+                              alt={entry.proofFileName || 'Proof thumbnail'}
+                              className="w-28 h-16 rounded object-cover border border-light-outline-variant dark:border-dark-outline-variant"
+                            />
+                          )}
+                        </div>
+                      )}
+                      <div className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
                         {entry.txHash}
                       </div>
                     </td>

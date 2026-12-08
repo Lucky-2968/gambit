@@ -4,7 +4,7 @@ import {
   formatDurationShort,
   TOPIC_CATEGORIES,
 } from '../lib/difficulty';
-import { isSafeMediaUrl } from '../lib/gambitSupabase';
+import { formatFileSize, isSafeMediaUrl } from '../lib/gambitSupabase';
 import {
   BlueprintItem,
   Challenge,
@@ -229,6 +229,35 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                     <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                       {item.mobileDescription}
                     </p>
+                    {item.proofMediaUrl && isSafeMediaUrl(item.proofMediaUrl) && (
+                      <div className="mt-1.5">
+                        {item.proofMediaType === 'video' ? (
+                          <video
+                            src={item.proofMediaUrl}
+                            controls
+                            playsInline
+                            className="w-32 h-20 rounded object-cover bg-black"
+                          />
+                        ) : item.proofMediaType === 'file' ? (
+                          <a
+                            href={item.proofMediaUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            download={item.proofFileName || undefined}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[11px] text-burnished-amber"
+                          >
+                            <SketchIcon name="description" className="text-[14px]" />
+                            <span className="truncate max-w-[160px]">{item.proofFileName || 'Proof File'}</span>
+                          </a>
+                        ) : (
+                          <img
+                            src={item.proofMediaUrl}
+                            alt={item.proofFileName || item.title}
+                            className="w-28 h-16 rounded object-cover"
+                          />
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
                 <FuseButton
@@ -289,6 +318,35 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                       <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                         {item.tabletDescription}
                       </p>
+                      {item.proofMediaUrl && isSafeMediaUrl(item.proofMediaUrl) && (
+                        <div className="mt-1.5">
+                          {item.proofMediaType === 'video' ? (
+                            <video
+                              src={item.proofMediaUrl}
+                              controls
+                              playsInline
+                              className="w-36 h-20 rounded object-cover bg-black"
+                            />
+                          ) : item.proofMediaType === 'file' ? (
+                            <a
+                              href={item.proofMediaUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              download={item.proofFileName || undefined}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[11px] text-burnished-amber"
+                            >
+                              <SketchIcon name="description" className="text-[14px]" />
+                              <span className="truncate max-w-[160px]">{item.proofFileName || 'Proof File'}</span>
+                            </a>
+                          ) : (
+                            <img
+                              src={item.proofMediaUrl}
+                              alt={item.proofFileName || item.title}
+                              className="w-28 h-16 rounded object-cover"
+                            />
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <FuseButton
@@ -329,7 +387,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                 key={item.id}
                 className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md"
               >
-                <div className="flex items-start gap-gutter-sm">
+                <div className="flex items-start gap-gutter-sm min-w-0">
                   <StatusMark
                     status={feedStatusToMark(item.status)}
                     size={18}
@@ -339,13 +397,49 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                     strike={false}
                     className="mt-0.5 shrink-0"
                   />
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
                       {item.title}
                     </p>
                     <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                       {item.description}
                     </p>
+                    {item.proofMediaUrl && isSafeMediaUrl(item.proofMediaUrl) && (
+                      <div className="mt-2 flex items-center gap-3">
+                        {item.proofMediaType === 'video' ? (
+                          <video
+                            src={item.proofMediaUrl}
+                            controls
+                            playsInline
+                            className="w-40 h-24 rounded-md object-cover bg-black"
+                          />
+                        ) : item.proofMediaType === 'file' ? (
+                          <a
+                            href={item.proofMediaUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            download={item.proofFileName || undefined}
+                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-high font-mono text-[11px] text-burnished-amber hover:border-burnished-amber"
+                          >
+                            <SketchIcon name="description" className="text-[16px]" />
+                            <span className="truncate max-w-[240px]">
+                              {item.proofFileName || 'Supporting proof file'}
+                            </span>
+                            {item.proofTimestampUtc && (
+                              <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                                • {item.proofTimestampUtc}
+                              </span>
+                            )}
+                          </a>
+                        ) : (
+                          <img
+                            src={item.proofMediaUrl}
+                            alt={item.proofFileName || item.title}
+                            className="w-32 h-20 rounded-md object-cover border border-light-outline-variant dark:border-dark-outline-variant"
+                          />
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
                 <FuseButton
@@ -885,31 +979,63 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
               </div>
             </div>
 
-            {/* Attached Media Proof Preview (if submitted) */}
+            {/* Attached Media / File Proof Preview (if submitted) */}
             {challenge.proofMediaUrl && isSafeMediaUrl(challenge.proofMediaUrl) && (
-              <div className="w-full rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container p-2.5 flex items-center gap-3">
-                {challenge.proofMediaType === 'video' ? (
-                  <video
-                    src={challenge.proofMediaUrl}
-                    controls
-                    playsInline
-                    className="w-28 h-20 rounded-md object-cover bg-black shrink-0"
-                  />
-                ) : (
-                  <img
-                    src={challenge.proofMediaUrl}
-                    alt="Latest proof attachment"
-                    className="w-28 h-20 rounded-md object-cover shrink-0"
-                  />
-                )}
-                <div className="min-w-0">
-                  <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-                    Latest Proof Attached
-                  </p>
-                  <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {challenge.checkpointsCount} checkpoint{challenge.checkpointsCount === 1 ? '' : 's'} logged •{' '}
-                    {challenge.proofMediaType === 'video' ? 'Video proof' : 'Image proof'}
-                  </p>
+              <div className="w-full rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container p-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  {challenge.proofMediaType === 'video' ? (
+                    <video
+                      src={challenge.proofMediaUrl}
+                      controls
+                      playsInline
+                      className="w-28 h-20 rounded-md object-cover bg-black shrink-0"
+                    />
+                  ) : challenge.proofMediaType === 'file' ? (
+                    <div className="w-12 h-12 rounded-lg bg-burnished-amber/15 text-burnished-amber flex items-center justify-center shrink-0">
+                      <SketchIcon name="description" className="text-[24px]" />
+                    </div>
+                  ) : (
+                    <img
+                      src={challenge.proofMediaUrl}
+                      alt={challenge.proofFileName || 'Latest proof attachment'}
+                      className="w-28 h-20 rounded-md object-cover shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                      {challenge.proofFileName || 'Latest Proof Attached'}
+                    </p>
+                    <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                      {challenge.checkpointsCount} checkpoint{challenge.checkpointsCount === 1 ? '' : 's'} •{' '}
+                      {challenge.proofMediaType === 'video'
+                        ? 'Video proof'
+                        : challenge.proofMediaType === 'file'
+                          ? `File (${challenge.proofMimeType || 'document'})`
+                          : 'Image proof'}
+                      {challenge.proofFileSize ? ` • ${formatFileSize(challenge.proofFileSize)}` : ''}
+                      {challenge.proofTimestampUtc ? ` • ${challenge.proofTimestampUtc}` : ''}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {challenge.proofMediaType === 'file' && (
+                    <a
+                      href={challenge.proofMediaUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      download={challenge.proofFileName || undefined}
+                      className="px-3 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-burnished-amber hover:border-burnished-amber"
+                    >
+                      Open File
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onOpenCheckIn}
+                    className="px-3 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface dark:text-dark-on-surface hover:border-burnished-amber cursor-pointer"
+                  >
+                    Replace
+                  </button>
                 </div>
               </div>
             )}

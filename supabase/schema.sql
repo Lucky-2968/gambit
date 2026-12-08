@@ -130,6 +130,9 @@ create table if not exists public.runs (
   timestamp_utc text not null default '',
   proof_media_url text not null default '',
   proof_media_type text not null default '',
+  proof_file_name text not null default '',
+  proof_mime_type text not null default '',
+  proof_file_size integer not null default 0,
   verdict text not null default '',
   verdict_breakdown text not null default '',
   forfeit_reason text not null default '',
@@ -142,6 +145,9 @@ create table if not exists public.runs (
 alter table public.runs add column if not exists match_mode text not null default 'personal';
 alter table public.runs add column if not exists proof_media_url text not null default '';
 alter table public.runs add column if not exists proof_media_type text not null default '';
+alter table public.runs add column if not exists proof_file_name text not null default '';
+alter table public.runs add column if not exists proof_mime_type text not null default '';
+alter table public.runs add column if not exists proof_file_size integer not null default 0;
 alter table public.runs add column if not exists verdict text not null default '';
 alter table public.runs add column if not exists verdict_breakdown text not null default '';
 alter table public.runs add column if not exists forfeit_reason text not null default '';
@@ -666,6 +672,40 @@ begin
   alter publication supabase_realtime add table public.room_members;
 exception when duplicate_object then null;
 end $$;
+
+-- =============================================================================
+-- Storage Bucket & RLS Policies for Flexible Checkpoint & Sling Proofs ('proofs')
+-- =============================================================================
+insert into storage.buckets (id, name, public)
+values ('proofs', 'proofs', true)
+on conflict (id) do nothing;
+
+drop policy if exists "Authenticated users can upload proofs" on storage.objects;
+create policy "Authenticated users can upload proofs"
+  on storage.objects
+  for insert
+  to authenticated
+  with check (
+    bucket_id = 'proofs'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "Users can view proofs" on storage.objects;
+create policy "Users can view proofs"
+  on storage.objects
+  for select
+  to authenticated
+  using (bucket_id = 'proofs');
+
+drop policy if exists "Users can delete their own proofs" on storage.objects;
+create policy "Users can delete their own proofs"
+  on storage.objects
+  for delete
+  to authenticated
+  using (
+    bucket_id = 'proofs'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
 
 -- =============================================================================
 -- Collision-safe handle_new_user trigger function

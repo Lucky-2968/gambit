@@ -76,6 +76,8 @@ export interface ArenaRoom {
   createdAt: string;
 }
 
+export type ProofMediaType = 'image' | 'video' | 'file';
+
 export interface Challenge {
   id: string;
   title: string;
@@ -93,7 +95,11 @@ export interface Challenge {
   forfeited: boolean;
   checkpointsCount: number;
   proofMediaUrl?: string;
-  proofMediaType?: 'image' | 'video';
+  proofMediaType?: ProofMediaType;
+  proofFileName?: string;
+  proofMimeType?: string;
+  proofFileSize?: number;
+  proofTimestampUtc?: string;
   roomId?: string | null;
 }
 
@@ -116,7 +122,10 @@ export interface RunRecord {
   forfeitAdvice?: string;
   retryReminderActive?: boolean;
   proofMediaUrl?: string;
-  proofMediaType?: 'image' | 'video' | '';
+  proofMediaType?: ProofMediaType | '';
+  proofFileName?: string;
+  proofMimeType?: string;
+  proofFileSize?: number;
   createdAt: string;
 }
 
@@ -133,6 +142,10 @@ export interface FeedItem {
   settledLabel: string;
   tabletSettledLabel?: string;
   status: 'idle' | 'armed' | 'settled';
+  proofMediaUrl?: string;
+  proofMediaType?: ProofMediaType;
+  proofFileName?: string;
+  proofTimestampUtc?: string;
 }
 
 export interface BlueprintItem {
@@ -201,7 +214,10 @@ export interface AuditEntry {
   forfeitAdvice?: string;
   retryReminderActive?: boolean;
   proofMediaUrl?: string;
-  proofMediaType?: 'image' | 'video' | '';
+  proofMediaType?: ProofMediaType | '';
+  proofFileName?: string;
+  proofMimeType?: string;
+  proofFileSize?: number;
 }
 
 export interface RoomInvite {

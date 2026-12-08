@@ -24,6 +24,7 @@ export type SketchIconName =
   | 'dark_mode'
   | 'delete'
   | 'delete_sweep'
+  | 'description'
   | 'diamond'
   | 'drag_indicator'
   | 'edit'
@@ -63,6 +64,7 @@ export type SketchIconName =
   | 'skip_next'
   | 'south'
   | 'speed'
+  | 'stop_circle'
   | 'swords'
   | 'timer'
   | 'trophy'
@@ -724,6 +726,23 @@ function renderGlyph(name: string): React.ReactNode {
         <>
           <path d="M8.5 19L8.7 15.6C6.4 14.5 5.4 11.9 6.1 9.3C6.8 6.6 9.4 4.8 12.4 5C15.4 5.2 17.7 7.6 17.9 10.6L19.1 12.6L17.4 13.4L17 16.5Q15.2 17.1 13.8 16.7L13.6 19" />
           <path d="M10.2 10.1A1.6 1.6 0 1 1 13.4 10.1A1.6 1.6 0 1 1 10.2 10.1" />
+        </>
+      );
+
+    case 'description':
+      return (
+        <>
+          <path d="M6.6 4.6Q10.5 4.3 13.8 4.7L17.4 8.3Q17.7 13.8 17.4 19.3Q12 19.7 6.6 19.3Q6.3 12 6.6 4.6" />
+          <path d="M13.6 4.8L13.8 8.4L17.3 8.5" />
+          <path d="M9.1 12.1Q12 11.9 14.9 12.1M9.1 15.4Q12 15.2 14.9 15.4" />
+        </>
+      );
+
+    case 'stop_circle':
+      return (
+        <>
+          <path d="M12 4.8C16 4.8 19.2 8 19.2 12C19.2 16 16 19.2 12 19.2C8 19.2 4.8 16 4.8 12C4.8 8.5 7.5 5.2 11 4.9" />
+          <path d="M9.4 9.4Q12 9.1 14.6 9.4Q14.9 12 14.6 14.6Q12 14.9 9.4 14.6Q9.1 12 9.4 9.4" />
         </>
       );
 

@@ -45,6 +45,7 @@ import {
   GlassStyle,
   MatchMode,
   NavTab,
+  ProofMediaType,
   PublicProfileSummary,
   ReviewSubmission,
   RoomInvite,
@@ -478,6 +479,9 @@ export default function App() {
           roomId: runSnapshot?.roomId ?? challenge.roomId ?? null,
           proofMediaUrl: entry.proofMediaUrl ?? runSnapshot?.proofMediaUrl,
           proofMediaType: entry.proofMediaType ?? runSnapshot?.proofMediaType,
+          proofFileName: entry.proofFileName ?? runSnapshot?.proofFileName,
+          proofMimeType: entry.proofMimeType ?? runSnapshot?.proofMimeType,
+          proofFileSize: entry.proofFileSize ?? runSnapshot?.proofFileSize,
           verdict: runSnapshot?.verdict ?? entry.verdict,
           verdictBreakdown: runSnapshot?.verdictBreakdown ?? entry.verdictBreakdown,
           forfeitReason: runSnapshot?.forfeitReason ?? entry.forfeitReason,
@@ -615,9 +619,17 @@ export default function App() {
     [showNotice, user]
   );
 
-  // Unified Checkpoint & Sling Proof Handler (Mode-Scoped ELO + Flexible Media)
+  // Unified Checkpoint & Sling Proof Handler (Mode-Scoped ELO + Multi-Source Media/File)
   const handleCheckInSubmit = useCallback(
-    (payload: { note: string; mediaUrl?: string; mediaType?: 'image' | 'video' }) => {
+    (payload: {
+      note: string;
+      mediaUrl?: string;
+      mediaType?: ProofMediaType;
+      fileName?: string;
+      mimeType?: string;
+      fileSize?: number;
+      capturedUtc: string;
+    }) => {
       const nextCount = challenge.checkpointsCount + 1;
       const isOnline = challenge.matchMode === 'online';
       const dynamic = calculateDifficultyAndElo(
@@ -632,12 +644,20 @@ export default function App() {
       const nextLevel = Math.max(1, Math.floor(nextExp / 100) + 1);
       const nextMediaUrl = payload.mediaUrl ?? challenge.proofMediaUrl;
       const nextMediaType = payload.mediaType ?? challenge.proofMediaType;
+      const nextFileName = payload.fileName ?? challenge.proofFileName;
+      const nextMimeType = payload.mimeType ?? challenge.proofMimeType;
+      const nextFileSize = payload.fileSize ?? challenge.proofFileSize;
+      const nextTimestampUtc = payload.capturedUtc || challenge.proofTimestampUtc || formatUtcNow();
 
       setChallenge((prev) => ({
         ...prev,
         checkpointsCount: nextCount,
         proofMediaUrl: nextMediaUrl,
         proofMediaType: nextMediaType,
+        proofFileName: nextFileName,
+        proofMimeType: nextMimeType,
+        proofFileSize: nextFileSize,
+        proofTimestampUtc: nextTimestampUtc,
       }));
       setElo(nextElo);
       setHonor(nextHonor);
@@ -655,6 +675,28 @@ export default function App() {
           : prev
       );
 
+      setFeed((prev) => [
+        {
+          id: `proof-${Date.now()}`,
+          kind: 'challenge',
+          icon: 'verified',
+          title: `Checkpoint & Sling Proof #${nextCount}`,
+          description: `${payload.note}${payload.fileName ? ` • ${payload.fileName}` : ''}`,
+          mobileDescription: payload.fileName || payload.note,
+          tabletDescription: `${payload.note}${payload.fileName ? ` (${payload.fileName})` : ''}`,
+          idleLabel: 'Logged',
+          mobileIdleLabel: 'Logged',
+          settledLabel: 'Proof Stored',
+          tabletSettledLabel: 'Stored',
+          status: 'settled',
+          proofMediaUrl: payload.mediaUrl,
+          proofMediaType: payload.mediaType,
+          proofFileName: payload.fileName,
+          proofTimestampUtc: nextTimestampUtc,
+        },
+        ...prev.slice(0, 14),
+      ]);
+
       if (user && user.mode !== 'guest') {
         void updateUserProfileInDb(user.id, {
           level: nextLevel,
@@ -669,19 +711,25 @@ export default function App() {
             checkpointsCount: nextCount,
             proofMediaUrl: nextMediaUrl ?? '',
             proofMediaType: nextMediaType ?? '',
+            proofFileName: nextFileName ?? '',
+            proofMimeType: nextMimeType ?? '',
+            proofFileSize: nextFileSize ?? 0,
           });
         }
       }
 
       appendAudit({
         type: 'Checkpoint Proof',
-        summary: `Checkpoint & Sling Proof #${nextCount}: ${payload.note}`,
+        summary: `Checkpoint & Sling Proof #${nextCount}: ${payload.note}${payload.fileName ? ` [${payload.fileName}]` : ''}`,
         amountDelta: 0,
         eloDelta: eloGain,
         honorDelta: 1,
         matchMode: challenge.matchMode,
         proofMediaUrl: payload.mediaUrl ?? '',
         proofMediaType: payload.mediaType ?? '',
+        proofFileName: payload.fileName ?? '',
+        proofMimeType: payload.mimeType ?? '',
+        proofFileSize: payload.fileSize ?? 0,
       });
 
       showNotice(
@@ -696,8 +744,12 @@ export default function App() {
       challenge.checkpointsCount,
       challenge.elapsedSeconds,
       challenge.matchMode,
+      challenge.proofFileName,
+      challenge.proofFileSize,
       challenge.proofMediaType,
       challenge.proofMediaUrl,
+      challenge.proofMimeType,
+      challenge.proofTimestampUtc,
       challenge.targetSeconds,
       elo,
       honor,
@@ -763,6 +815,9 @@ export default function App() {
       verdictBreakdown: evalRes.breakdown,
       proofMediaUrl: challenge.proofMediaUrl ?? '',
       proofMediaType: challenge.proofMediaType ?? '',
+      proofFileName: challenge.proofFileName ?? '',
+      proofMimeType: challenge.proofMimeType ?? '',
+      proofFileSize: challenge.proofFileSize ?? 0,
       createdAt: new Date().toISOString(),
     };
 
@@ -831,6 +886,9 @@ export default function App() {
           verdictBreakdown: evalRes.breakdown,
           proofMediaUrl: challenge.proofMediaUrl ?? '',
           proofMediaType: challenge.proofMediaType ?? '',
+          proofFileName: challenge.proofFileName ?? '',
+          proofMimeType: challenge.proofMimeType ?? '',
+          proofFileSize: challenge.proofFileSize ?? 0,
         });
         setActiveRunId(null);
       }
@@ -848,6 +906,9 @@ export default function App() {
         verdictBreakdown: evalRes.breakdown,
         proofMediaUrl: challenge.proofMediaUrl ?? '',
         proofMediaType: challenge.proofMediaType ?? '',
+        proofFileName: challenge.proofFileName ?? '',
+        proofMimeType: challenge.proofMimeType ?? '',
+        proofFileSize: challenge.proofFileSize ?? 0,
       },
       {
         status: 'completed',
@@ -902,6 +963,11 @@ export default function App() {
         forfeitReason: payload.reason,
         forfeitAdvice: payload.advice,
         retryReminderActive: payload.retryReminderActive,
+        proofMediaUrl: challenge.proofMediaUrl ?? '',
+        proofMediaType: challenge.proofMediaType ?? '',
+        proofFileName: challenge.proofFileName ?? '',
+        proofMimeType: challenge.proofMimeType ?? '',
+        proofFileSize: challenge.proofFileSize ?? 0,
         createdAt: new Date().toISOString(),
       };
 
@@ -953,6 +1019,11 @@ export default function App() {
             forfeitReason: payload.reason,
             forfeitAdvice: payload.advice,
             retryReminderActive: payload.retryReminderActive,
+            proofMediaUrl: challenge.proofMediaUrl ?? '',
+            proofMediaType: challenge.proofMediaType ?? '',
+            proofFileName: challenge.proofFileName ?? '',
+            proofMimeType: challenge.proofMimeType ?? '',
+            proofFileSize: challenge.proofFileSize ?? 0,
           });
           setActiveRunId(null);
         }
@@ -969,6 +1040,11 @@ export default function App() {
           forfeitReason: payload.reason,
           forfeitAdvice: payload.advice,
           retryReminderActive: payload.retryReminderActive,
+          proofMediaUrl: challenge.proofMediaUrl ?? '',
+          proofMediaType: challenge.proofMediaType ?? '',
+          proofFileName: challenge.proofFileName ?? '',
+          proofMimeType: challenge.proofMimeType ?? '',
+          proofFileSize: challenge.proofFileSize ?? 0,
         },
         {
           status: 'forfeited',

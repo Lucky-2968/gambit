@@ -1,12 +1,12 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   calculateDifficultyAndElo,
   formatDurationShort,
   generateForfeitGuidance,
   TOPIC_CATEGORIES,
 } from '../lib/difficulty';
-import { uploadProofMediaFile } from '../lib/gambitSupabase';
-import { DifficultyTier, MatchMode, ThemeMode } from '../types';
+import { formatFileSize, isSafeMediaUrl, uploadProofMediaFile } from '../lib/gambitSupabase';
+import { DifficultyTier, MatchMode, ProofMediaType, ThemeMode } from '../types';
 import ElasticSlider from './reactbits/ElasticSlider';
 import { SketchIcon } from './SketchIcon';
 
@@ -295,6 +295,8 @@ export const NewChallengeModal: React.FC<NewChallengeModalProps> = ({
   );
 };
 
+type ProofCaptureMode = 'camera_photo' | 'camera_video' | 'upload_image' | 'upload_file';
+
 interface CheckInModalProps {
   open: boolean;
   userId: string;
@@ -305,7 +307,11 @@ interface CheckInModalProps {
   onSubmitProof: (payload: {
     note: string;
     mediaUrl?: string;
-    mediaType?: 'image' | 'video';
+    mediaType?: ProofMediaType;
+    fileName?: string;
+    mimeType?: string;
+    fileSize?: number;
+    capturedUtc: string;
   }) => void;
 }
 
@@ -318,54 +324,352 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
   onClose,
   onSubmitProof,
 }) => {
-  const [note, setNote] = useState(
-    'Verified milestone checkpoint completed and documented.'
-  );
+  const [activeMode, setActiveMode] = useState<ProofCaptureMode>('upload_image');
+  const [note, setNote] = useState('');
   const [mediaUrl, setMediaUrl] = useState<string | undefined>(undefined);
-  const [mediaType, setMediaType] = useState<'image' | 'video' | undefined>(undefined);
+  const [mediaType, setMediaType] = useState<ProofMediaType | undefined>(undefined);
   const [fileName, setFileName] = useState<string>('');
+  const [mimeType, setMimeType] = useState<string>('');
+  const [fileSize, setFileSize] = useState<number>(0);
+  const [capturedUtc, setCapturedUtc] = useState<string>('');
   const [uploading, setUploading] = useState(false);
   const [mediaError, setMediaError] = useState<string | null>(null);
+  const [dragActive, setDragActive] = useState(false);
 
-  const photoInputRef = useRef<HTMLInputElement>(null);
-  const videoInputRef = useRef<HTMLInputElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  // Live camera / MediaRecorder state
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraStarting, setCameraStarting] = useState(false);
+  const [cameraFallbackAvailable, setCameraFallbackAvailable] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
 
-  if (!open) return null;
+  const liveVideoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
+  const recordTimerRef = useRef<number | null>(null);
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
-      setMediaError('Please select a valid image or video file.');
-      return;
+  const fallbackPhotoInputRef = useRef<HTMLInputElement>(null);
+  const fallbackVideoInputRef = useRef<HTMLInputElement>(null);
+  const uploadImageInputRef = useRef<HTMLInputElement>(null);
+  const uploadFileInputRef = useRef<HTMLInputElement>(null);
+
+  const stopCameraResources = useCallback(() => {
+    if (recordTimerRef.current !== null) {
+      window.clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
     }
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      try {
+        recorderRef.current.stop();
+      } catch {
+        // ignore stop race
+      }
+    }
+    recorderRef.current = null;
+    recordedChunksRef.current = [];
+    setIsRecording(false);
+    setRecordingSeconds(0);
+
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (liveVideoRef.current) {
+      liveVideoRef.current.srcObject = null;
+    }
+    setCameraActive(false);
+    setCameraStarting(false);
+  }, []);
+
+  useEffect(() => {
+    if (!open) {
+      stopCameraResources();
+    }
+    return () => {
+      stopCameraResources();
+    };
+  }, [open, stopCameraResources]);
+
+  // Attach active MediaStream once live <video> mounts
+  useEffect(() => {
+    if (cameraActive && liveVideoRef.current && streamRef.current) {
+      liveVideoRef.current.srcObject = streamRef.current;
+      void liveVideoRef.current.play().catch(() => {});
+    }
+  }, [cameraActive]);
+
+  const attachProofFile = useCallback(
+    async (file: File) => {
+      if (!file || file.size <= 0) {
+        setMediaError('Selected file appears empty.');
+        return;
+      }
+      setMediaError(null);
+      setUploading(true);
+      const uploaded = await uploadProofMediaFile(userId, file);
+      setUploading(false);
+      if (!uploaded) {
+        setMediaError('Could not attach this file. Please try another photo, video, or document.');
+        return;
+      }
+      const now = new Date();
+      const utcNow = `UTC ${String(now.getUTCHours()).padStart(2, '0')}:${String(
+        now.getUTCMinutes()
+      ).padStart(2, '0')}:${String(now.getUTCSeconds()).padStart(2, '0')}`;
+
+      setMediaUrl(uploaded.url);
+      setMediaType(uploaded.mediaType);
+      setFileName(uploaded.fileName);
+      setMimeType(uploaded.mimeType);
+      setFileSize(uploaded.fileSize);
+      setCapturedUtc(utcNow);
+      stopCameraResources();
+    },
+    [stopCameraResources, userId]
+  );
+
+  const startLiveCamera = useCallback(
+    async (withAudio: boolean) => {
+      stopCameraResources();
+      setMediaError(null);
+      setCameraFallbackAvailable(false);
+
+      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+        setCameraFallbackAvailable(true);
+        setMediaError(
+          'Live camera stream is unavailable in this browser context. Use the device capture or upload option below.'
+        );
+        return;
+      }
+
+      setCameraStarting(true);
+      try {
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'environment' },
+            audio: withAudio,
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false,
+          });
+        }
+        streamRef.current = stream;
+        setCameraActive(true);
+        setCameraStarting(false);
+      } catch {
+        setCameraStarting(false);
+        setCameraFallbackAvailable(true);
+        setMediaError(
+          'Camera permission was denied or no camera device was found. You can still capture with the system picker or upload a file.'
+        );
+      }
+    },
+    [stopCameraResources]
+  );
+
+  const handleSelectMode = (mode: ProofCaptureMode) => {
+    setActiveMode(mode);
     setMediaError(null);
-    setUploading(true);
-    const uploaded = await uploadProofMediaFile(userId, file);
-    setUploading(false);
-    if (!uploaded) {
-      setMediaError('Could not attach media file.');
+    setDragActive(false);
+    if (mode === 'camera_photo') {
+      if (!mediaUrl) {
+        void startLiveCamera(false);
+      }
+    } else if (mode === 'camera_video') {
+      if (!mediaUrl) {
+        void startLiveCamera(true);
+      }
+    } else {
+      stopCameraResources();
+    }
+  };
+
+  const handleCapturePhotoSnapshot = () => {
+    const videoEl = liveVideoRef.current;
+    if (!videoEl || videoEl.videoWidth === 0 || videoEl.videoHeight === 0) {
+      setMediaError('Camera feed is still warming up—wait a moment and try capturing again.');
       return;
     }
-    setMediaUrl(uploaded.url);
-    setMediaType(uploaded.mediaType);
-    setFileName(file.name);
+    const canvas = document.createElement('canvas');
+    canvas.width = videoEl.videoWidth;
+    canvas.height = videoEl.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      setMediaError('Could not initialize image snapshot buffer.');
+      return;
+    }
+    ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) {
+          setMediaError('Snapshot failed—please try again or upload an image file.');
+          return;
+        }
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        const file = new File([blob], `proof-photo-${stamp}.jpg`, { type: 'image/jpeg' });
+        void attachProofFile(file);
+      },
+      'image/jpeg',
+      0.92
+    );
+  };
+
+  const handleStartVideoRecording = () => {
+    const stream = streamRef.current;
+    if (!stream) {
+      setMediaError('Camera stream is not active.');
+      return;
+    }
+    if (typeof MediaRecorder === 'undefined') {
+      setCameraFallbackAvailable(true);
+      setMediaError('Live video recording is not supported in this browser. Use Upload Video / File instead.');
+      return;
+    }
+
+    setMediaError(null);
+    recordedChunksRef.current = [];
+    const preferredMime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find(
+      (m) => {
+        try {
+          return MediaRecorder.isTypeSupported(m);
+        } catch {
+          return false;
+        }
+      }
+    );
+
+    try {
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          recordedChunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        if (recordTimerRef.current !== null) {
+          window.clearInterval(recordTimerRef.current);
+          recordTimerRef.current = null;
+        }
+        setIsRecording(false);
+        const chunks = recordedChunksRef.current;
+        if (!chunks.length) return;
+        const finalMime = recorder.mimeType || preferredMime || 'video/webm';
+        const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(chunks, { type: finalMime });
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        const file = new File([blob], `proof-video-${stamp}.${ext}`, { type: finalMime });
+        void attachProofFile(file);
+      };
+
+      recorderRef.current = recorder;
+      recorder.start(250);
+      setIsRecording(true);
+      setRecordingSeconds(0);
+      recordTimerRef.current = window.setInterval(() => {
+        setRecordingSeconds((s) => s + 1);
+      }, 1000);
+    } catch {
+      setCameraFallbackAvailable(true);
+      setMediaError('Unable to start live video recorder. You can upload or record via system picker.');
+    }
+  };
+
+  const handleStopVideoRecording = () => {
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      recorderRef.current.stop();
+    }
+  };
+
+  const handleInputFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
     e.target.value = '';
+    if (!file) return;
+    void attachProofFile(file);
+  };
+
+  const handleDropZone = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    if (activeMode === 'upload_image' && !file.type.startsWith('image/')) {
+      setMediaError('Drop an image file here (PNG, JPG, WEBP, HEIC) or switch to Upload Video / File.');
+      return;
+    }
+    void attachProofFile(file);
+  };
+
+  const clearAttachedProof = (reopenCapture: boolean) => {
+    setMediaUrl(undefined);
+    setMediaType(undefined);
+    setFileName('');
+    setMimeType('');
+    setFileSize(0);
+    setCapturedUtc('');
+    setMediaError(null);
+    if (reopenCapture) {
+      if (activeMode === 'camera_photo') {
+        void startLiveCamera(false);
+      } else if (activeMode === 'camera_video') {
+        void startLiveCamera(true);
+      }
+    }
+  };
+
+  const handleModalClose = () => {
+    stopCameraResources();
+    onClose();
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const resolvedUtc = capturedUtc || utcClock;
     onSubmitProof({
-      note: note.trim() || `Checkpoint & Sling Proof #${checkpointNumber} logged.`,
+      note:
+        note.trim() ||
+        (fileName
+          ? `Proof attached (${fileName}) for checkpoint #${checkpointNumber}.`
+          : `Checkpoint & Sling Proof #${checkpointNumber} logged.`),
       mediaUrl,
       mediaType,
+      fileName: fileName || undefined,
+      mimeType: mimeType || undefined,
+      fileSize: fileSize || undefined,
+      capturedUtc: resolvedUtc,
     });
+    stopCameraResources();
+    setNote('');
     setMediaUrl(undefined);
     setMediaType(undefined);
     setFileName('');
+    setMimeType('');
+    setFileSize(0);
+    setCapturedUtc('');
+    setMediaError(null);
     onClose();
   };
+
+  if (!open) return null;
+
+  const modeTabs: Array<{
+    id: ProofCaptureMode;
+    label: string;
+    icon: 'photo_camera' | 'videocam' | 'upload' | 'description';
+  }> = [
+    { id: 'camera_photo', label: 'Take Photo', icon: 'photo_camera' },
+    { id: 'camera_video', label: 'Record Video', icon: 'videocam' },
+    { id: 'upload_image', label: 'Upload Image', icon: 'upload' },
+    { id: 'upload_file', label: 'Video / File', icon: 'description' },
+  ];
 
   return (
     <div
@@ -376,12 +680,12 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
     >
       <div
         data-glass-surface="popover"
-        className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-xl flex flex-col gap-gutter-md"
+        className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-xl flex flex-col gap-gutter-md"
       >
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <div>
             <span className="font-mono text-mono-sm text-success">
-              Flexible Proof • Photo, Video, or File Upload • {utcClock}
+              Any Media Source • Camera, Video, Image, or Document • {utcClock}
             </span>
             <h2
               id="checkin-modal-title"
@@ -392,136 +696,307 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleModalClose}
             aria-label="Close modal"
-            className="w-8 h-8 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer shrink-0"
           >
             <SketchIcon name="close" className="text-title-md" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
-          <div className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-3">
+          <div className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
                   {challengeTitle}
                 </div>
                 <div className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                  Timestamp Lock • {utcClock}
+                  UTC Lock • {capturedUtc || utcClock}
                 </div>
               </div>
               <SketchIcon name="verified" className="text-title-md text-burnished-amber shrink-0" />
             </div>
 
-            {/* Flexible Capture & Upload Options */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input
-                ref={photoInputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handleFileChange}
-                className="hidden"
-              />
-              <input
-                ref={videoInputRef}
-                type="file"
-                accept="video/*"
-                capture="environment"
-                onChange={handleFileChange}
-                className="hidden"
-              />
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*,video/*"
-                onChange={handleFileChange}
-                className="hidden"
-              />
+            {/* Hidden Native Pickers */}
+            <input
+              ref={fallbackPhotoInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleInputFileChange}
+              className="hidden"
+            />
+            <input
+              ref={fallbackVideoInputRef}
+              type="file"
+              accept="video/*"
+              capture="environment"
+              onChange={handleInputFileChange}
+              className="hidden"
+            />
+            <input
+              ref={uploadImageInputRef}
+              type="file"
+              accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.heif"
+              onChange={handleInputFileChange}
+              className="hidden"
+            />
+            <input
+              ref={uploadFileInputRef}
+              type="file"
+              accept="video/*,.mp4,.webm,.mov,.m4v,.pdf,.txt,.md,.csv,.doc,.docx,.zip,application/pdf"
+              onChange={handleInputFileChange}
+              className="hidden"
+            />
 
-              <button
-                type="button"
-                onClick={() => photoInputRef.current?.click()}
-                className="px-3 py-2 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface font-label text-label-sm inline-flex items-center justify-center gap-1.5 hover:border-burnished-amber cursor-pointer"
-              >
-                <SketchIcon name="photo_camera" className="text-[16px] text-burnished-amber" />
-                <span>Take Photo</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => videoInputRef.current?.click()}
-                className="px-3 py-2 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface font-label text-label-sm inline-flex items-center justify-center gap-1.5 hover:border-burnished-amber cursor-pointer"
-              >
-                <SketchIcon name="videocam" className="text-[16px] text-burnished-amber" />
-                <span>Take Video</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="px-3 py-2 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface font-label text-label-sm inline-flex items-center justify-center gap-1.5 hover:border-burnished-amber cursor-pointer"
-              >
-                <SketchIcon name="upload" className="text-[16px] text-burnished-amber" />
-                <span>Upload File</span>
-              </button>
+            {/* 4-Mode Proof Source Switcher */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {modeTabs.map((tab) => {
+                const isActive = activeMode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => handleSelectMode(tab.id)}
+                    className={`px-3 py-2 rounded-lg border font-label text-label-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      isActive
+                        ? 'border-burnished-amber bg-burnished-amber/15 text-light-on-surface dark:text-dark-on-surface'
+                        : 'border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-burnished-amber/60'
+                    }`}
+                  >
+                    <SketchIcon
+                      name={tab.icon}
+                      className={`text-[16px] ${isActive ? 'text-burnished-amber' : ''}`}
+                    />
+                    <span className="truncate">{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
+
+            {/* Live Preview when proof media/file is attached */}
+            {mediaUrl && isSafeMediaUrl(mediaUrl) ? (
+              <div className="rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-high p-3 flex flex-col gap-2.5">
+                {mediaType === 'image' && (
+                  <img
+                    src={mediaUrl}
+                    alt="Attached proof preview"
+                    className="w-full max-h-60 rounded-md object-contain bg-black/5 dark:bg-black/30"
+                  />
+                )}
+                {mediaType === 'video' && (
+                  <video
+                    src={mediaUrl}
+                    controls
+                    playsInline
+                    className="w-full max-h-60 rounded-md object-contain bg-black"
+                  />
+                )}
+                {mediaType === 'file' && (
+                  <div className="rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container p-3 flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-burnished-amber/15 text-burnished-amber flex items-center justify-center shrink-0">
+                      <SketchIcon name="description" className="text-[22px]" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                        {fileName || 'Supporting proof document'}
+                      </p>
+                      <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                        {formatFileSize(fileSize)} • {mimeType || 'application/octet-stream'} •{' '}
+                        {capturedUtc || utcClock}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+                  <div className="min-w-0 font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                    {fileName || 'Attached proof'} • {formatFileSize(fileSize)} •{' '}
+                    {capturedUtc || utcClock}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => clearAttachedProof(true)}
+                      className="px-3 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface dark:text-dark-on-surface hover:border-burnished-amber cursor-pointer"
+                    >
+                      Retake / Replace
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => clearAttachedProof(false)}
+                      className="font-label text-label-sm text-terracotta hover:underline cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* Mode 1 & Mode 2: Live Camera Photo / Video */}
+                {(activeMode === 'camera_photo' || activeMode === 'camera_video') && (
+                  <div className="rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-black/90 p-3 flex flex-col items-center gap-3">
+                    {cameraStarting ? (
+                      <div className="py-10 text-center font-mono text-[12px] text-burnished-amber">
+                        Initializing device camera...
+                      </div>
+                    ) : cameraActive ? (
+                      <>
+                        <div className="relative w-full">
+                          <video
+                            ref={liveVideoRef}
+                            autoPlay
+                            playsInline
+                            muted
+                            className="w-full max-h-60 rounded-md object-cover bg-black"
+                          />
+                          {isRecording && (
+                            <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-terracotta text-white font-mono text-[11px] inline-flex items-center gap-1.5 tabular-nums">
+                              <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                              REC {formatDurationShort(recordingSeconds)}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                          {activeMode === 'camera_photo' ? (
+                            <button
+                              type="button"
+                              onClick={handleCapturePhotoSnapshot}
+                              className="px-4 py-2 rounded-full bg-burnished-amber text-white font-label text-label-sm inline-flex items-center gap-1.5 hover:opacity-95 cursor-pointer"
+                            >
+                              <SketchIcon name="photo_camera" className="text-[16px]" />
+                              <span>Capture Snapshot</span>
+                            </button>
+                          ) : !isRecording ? (
+                            <button
+                              type="button"
+                              onClick={handleStartVideoRecording}
+                              className="px-4 py-2 rounded-full bg-terracotta text-white font-label text-label-sm inline-flex items-center gap-1.5 hover:opacity-95 cursor-pointer"
+                            >
+                              <SketchIcon name="videocam" className="text-[16px]" />
+                              <span>Start Recording</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={handleStopVideoRecording}
+                              className="px-4 py-2 rounded-full bg-white text-black font-label text-label-sm inline-flex items-center gap-1.5 hover:opacity-95 cursor-pointer"
+                            >
+                              <SketchIcon name="stop_circle" className="text-[16px] text-terracotta" />
+                              <span>Stop Recording ({formatDurationShort(recordingSeconds)})</span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              activeMode === 'camera_photo'
+                                ? fallbackPhotoInputRef.current?.click()
+                                : fallbackVideoInputRef.current?.click()
+                            }
+                            className="px-3 py-2 rounded-full border border-white/25 text-white/90 font-label text-label-sm hover:border-white/50 cursor-pointer"
+                          >
+                            Use Device Picker
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="py-6 px-3 text-center flex flex-col items-center gap-3">
+                        <p className="font-body text-body-sm text-white/80 max-w-md">
+                          {cameraFallbackAvailable
+                            ? 'Use your system camera picker or retry live camera access.'
+                            : 'Open your webcam/camera to capture proof directly.'}
+                        </p>
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void startLiveCamera(activeMode === 'camera_video')}
+                            className="px-4 py-2 rounded-full bg-burnished-amber text-white font-label text-label-sm inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <SketchIcon
+                              name={activeMode === 'camera_video' ? 'videocam' : 'photo_camera'}
+                              className="text-[16px]"
+                            />
+                            <span>Open Live Camera</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              activeMode === 'camera_photo'
+                                ? fallbackPhotoInputRef.current?.click()
+                                : fallbackVideoInputRef.current?.click()
+                            }
+                            className="px-4 py-2 rounded-full border border-white/30 text-white font-label text-label-sm cursor-pointer"
+                          >
+                            Choose from Device
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Mode 3 & Mode 4: Drag-and-Drop / Picker for Images & Videos/Documents */}
+                {(activeMode === 'upload_image' || activeMode === 'upload_file') && (
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragActive(true);
+                    }}
+                    onDragLeave={() => setDragActive(false)}
+                    onDrop={handleDropZone}
+                    onClick={() =>
+                      activeMode === 'upload_image'
+                        ? uploadImageInputRef.current?.click()
+                        : uploadFileInputRef.current?.click()
+                    }
+                    className={`rounded-lg border-2 border-dashed p-5 text-center flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer ${
+                      dragActive
+                        ? 'border-burnished-amber bg-burnished-amber/10'
+                        : 'border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-high hover:border-burnished-amber/70'
+                    }`}
+                  >
+                    <SketchIcon
+                      name={activeMode === 'upload_image' ? 'upload' : 'description'}
+                      className="text-[28px] text-burnished-amber"
+                    />
+                    <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
+                      {activeMode === 'upload_image'
+                        ? 'Drop an image here or click to browse'
+                        : 'Drop a video or proof document here or click to browse'}
+                    </p>
+                    <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      {activeMode === 'upload_image'
+                        ? 'Supports PNG, JPG, WEBP, HEIC screenshots or photos'
+                        : 'Supports MP4, WebM, MOV videos or PDF, TXT, CSV, DOCX, ZIP files'}
+                    </p>
+                  </div>
+                )}
+              </>
+            )}
 
             {uploading && (
               <span className="font-mono text-[11px] text-burnished-amber">
-                Processing media proof...
+                Uploading &amp; preparing proof preview...
               </span>
             )}
             {mediaError && (
               <span className="font-body text-body-sm text-terracotta">{mediaError}</span>
             )}
-
-            {mediaUrl && (
-              <div className="rounded-lg overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant bg-black/10 dark:bg-black/30 p-2 flex flex-col gap-2">
-                {mediaType === 'video' ? (
-                  <video
-                    src={mediaUrl}
-                    controls
-                    playsInline
-                    className="w-full max-h-52 rounded-md object-contain bg-black"
-                  />
-                ) : (
-                  <img
-                    src={mediaUrl}
-                    alt="Attached checkpoint proof preview"
-                    className="w-full max-h-52 rounded-md object-contain bg-black/5"
-                  />
-                )}
-                <div className="flex items-center justify-between gap-2 px-1">
-                  <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                    {fileName || 'Attached proof media'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMediaUrl(undefined);
-                      setMediaType(undefined);
-                      setFileName('');
-                    }}
-                    className="font-label text-label-sm text-terracotta hover:underline cursor-pointer"
-                  >
-                    Remove
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
 
           <label className="flex flex-col gap-1">
             <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-              Checkpoint Milestone Summary
+              Checkpoint Note (Optional)
             </span>
             <textarea
-              rows={3}
+              rows={2}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              required
+              placeholder="Add an optional summary of what you completed or uploaded..."
               className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
             />
           </label>
@@ -529,7 +1004,7 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
           <div className="flex items-center justify-end gap-gutter-sm">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleModalClose}
               aria-label="Cancel"
               title="Cancel"
               className="px-gutter-lg py-2 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface inline-flex items-center justify-center gap-1.5 font-label text-label-md cursor-pointer"
@@ -539,7 +1014,7 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={uploading}
+              disabled={uploading || isRecording}
               aria-label="Commit Checkpoint & Sling Proof"
               title="Commit Checkpoint & Sling Proof"
               className="px-gutter-lg py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary inline-flex items-center justify-center gap-1.5 font-label text-label-md cursor-pointer disabled:opacity-60"

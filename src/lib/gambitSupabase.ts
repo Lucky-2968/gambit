@@ -9,6 +9,7 @@ import {
   DifficultyTier,
   FriendshipRecord,
   MatchMode,
+  ProofMediaType,
   PublicProfileSummary,
   RoomSeat,
   RunRecord,
@@ -41,51 +42,119 @@ function isUuid(val: string | null | undefined): val is string {
   );
 }
 
+export interface UploadedProofResult {
+  url: string;
+  mediaType: ProofMediaType;
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+}
+
+export function formatFileSize(bytes?: number): string {
+  if (!bytes || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function resolveProofMediaType(mimeType?: string, fileName?: string): ProofMediaType {
+  const mime = (mimeType || '').toLowerCase();
+  const ext = (fileName?.split('.').pop() || '').toLowerCase();
+  if (
+    mime.startsWith('image/') ||
+    ['png', 'jpg', 'jpeg', 'webp', 'heic', 'heif', 'gif'].includes(ext)
+  ) {
+    return 'image';
+  }
+  if (
+    mime.startsWith('video/') ||
+    ['mp4', 'webm', 'mov', 'm4v', 'mkv'].includes(ext)
+  ) {
+    return 'video';
+  }
+  return 'file';
+}
+
 export function isSafeMediaUrl(url?: string | null): boolean {
   if (!url || typeof url !== 'string') return false;
   const trimmed = url.trim();
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.startsWith('https://') ||
+    lower.startsWith('http://') ||
+    lower.startsWith('blob:')
+  ) {
+    return true;
+  }
+  if (lower.startsWith('data:text/html') || lower.startsWith('data:image/svg+xml')) {
+    return false;
+  }
   return (
-    trimmed.startsWith('https://') ||
-    trimmed.startsWith('http://') ||
-    trimmed.startsWith('blob:') ||
-    trimmed.startsWith('data:image/') ||
-    trimmed.startsWith('data:video/')
+    lower.startsWith('data:image/') ||
+    lower.startsWith('data:video/') ||
+    lower.startsWith('data:application/pdf') ||
+    lower.startsWith('data:application/zip') ||
+    lower.startsWith('data:application/octet-stream') ||
+    lower.startsWith('data:application/msword') ||
+    lower.startsWith('data:application/vnd.') ||
+    lower.startsWith('data:text/plain') ||
+    lower.startsWith('data:text/csv') ||
+    lower.startsWith('data:text/markdown')
   );
 }
 
 export async function uploadProofMediaFile(
   userId: string,
   file: File
-): Promise<{ url: string; mediaType: 'image' | 'video' } | null> {
-  const isVideo = file.type.startsWith('video/');
-  const isImage = file.type.startsWith('image/');
-  if (!isVideo && !isImage) return null;
+): Promise<UploadedProofResult | null> {
+  if (!file || file.size <= 0) return null;
 
-  const mediaType: 'image' | 'video' = isVideo ? 'video' : 'image';
+  const mediaType = resolveProofMediaType(file.type, file.name);
+  const safeName = file.name || `proof-${Date.now()}`;
+  const mimeType = file.type || (mediaType === 'image' ? 'image/jpeg' : mediaType === 'video' ? 'video/webm' : 'application/octet-stream');
 
-  // Attempt Supabase Storage upload first when user is authenticated
+  // Attempt Supabase Storage ('proofs' bucket) first when authenticated
   if (supabase && isUuid(userId)) {
     try {
-      const ext = (file.name.split('.').pop() || (isVideo ? 'mp4' : 'jpg'))
+      const fallbackExt = mediaType === 'video' ? 'webm' : mediaType === 'image' ? 'jpg' : 'bin';
+      const ext = (safeName.split('.').pop() || fallbackExt)
         .replace(/[^a-zA-Z0-9]/g, '')
-        .slice(0, 8);
+        .slice(0, 10) || fallbackExt;
       const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
       const { error: uploadError } = await supabase.storage
-        .from('proof-media')
-        .upload(path, file, { upsert: false, contentType: file.type });
+        .from('proofs')
+        .upload(path, file, { upsert: false, contentType: mimeType });
 
       if (!uploadError) {
-        const { data } = supabase.storage.from('proof-media').getPublicUrl(path);
-        if (data?.publicUrl && isSafeMediaUrl(data.publicUrl)) {
-          return { url: data.publicUrl, mediaType };
+        const { data: pubData } = supabase.storage.from('proofs').getPublicUrl(path);
+        if (pubData?.publicUrl && isSafeMediaUrl(pubData.publicUrl)) {
+          return {
+            url: pubData.publicUrl,
+            mediaType,
+            fileName: safeName,
+            mimeType,
+            fileSize: file.size,
+          };
+        }
+        const { data: signedData } = await supabase.storage
+          .from('proofs')
+          .createSignedUrl(path, 60 * 60 * 24 * 365);
+        if (signedData?.signedUrl && isSafeMediaUrl(signedData.signedUrl)) {
+          return {
+            url: signedData.signedUrl,
+            mediaType,
+            fileName: safeName,
+            mimeType,
+            fileSize: file.size,
+          };
         }
       }
     } catch {
-      // Storage bucket may not exist yet — fall back cleanly to embedded/object URL
+      // Storage bucket may not exist yet — fall back cleanly to Data URL / Object URL
     }
   }
 
-  // Fallback 1: base64 Data URL for files <= 2.5 MB (persists safely across reloads in DB/state)
+  // Fallback 1: base64 Data URL for files <= 2.5 MB
   if (file.size <= 2.5 * 1024 * 1024) {
     try {
       const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -95,16 +164,28 @@ export async function uploadProofMediaFile(
         reader.readAsDataURL(file);
       });
       if (isSafeMediaUrl(dataUrl)) {
-        return { url: dataUrl, mediaType };
+        return {
+          url: dataUrl,
+          mediaType,
+          fileName: safeName,
+          mimeType,
+          fileSize: file.size,
+        };
       }
     } catch {
       // Fall through to object URL
     }
   }
 
-  // Fallback 2: session blob URL for larger local video/image previews
+  // Fallback 2: local session blob URL
   const blobUrl = URL.createObjectURL(file);
-  return { url: blobUrl, mediaType };
+  return {
+    url: blobUrl,
+    mediaType,
+    fileName: safeName,
+    mimeType,
+    fileSize: file.size,
+  };
 }
 
 function formatUtcTimestamp(iso?: string): string {
@@ -269,11 +350,15 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
           ? latestActiveRun.proof_media_url
           : undefined,
         proofMediaType:
-          latestActiveRun.proof_media_type === 'video'
-            ? 'video'
-            : latestActiveRun.proof_media_type === 'image'
-              ? 'image'
-              : undefined,
+          latestActiveRun.proof_media_type === 'video' ||
+          latestActiveRun.proof_media_type === 'image' ||
+          latestActiveRun.proof_media_type === 'file'
+            ? latestActiveRun.proof_media_type
+            : undefined,
+        proofFileName: latestActiveRun.proof_file_name || undefined,
+        proofMimeType: latestActiveRun.proof_mime_type || undefined,
+        proofFileSize: latestActiveRun.proof_file_size ? Number(latestActiveRun.proof_file_size) : undefined,
+        proofTimestampUtc: latestActiveRun.timestamp_utc || undefined,
         roomId: latestActiveRun.room_id ?? null,
       }
     : null;
@@ -300,11 +385,14 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
       retryReminderActive: Boolean(r.retry_reminder_active),
       proofMediaUrl: isSafeMediaUrl(r.proof_media_url) ? r.proof_media_url : '',
       proofMediaType:
-        r.proof_media_type === 'video'
-          ? 'video'
-          : r.proof_media_type === 'image'
-            ? 'image'
-            : '',
+        r.proof_media_type === 'video' ||
+        r.proof_media_type === 'image' ||
+        r.proof_media_type === 'file'
+          ? r.proof_media_type
+          : '',
+      proofFileName: r.proof_file_name || '',
+      proofMimeType: r.proof_mime_type || '',
+      proofFileSize: Number(r.proof_file_size ?? 0),
       createdAt: r.created_at,
     }));
 
@@ -327,11 +415,14 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
       retryReminderActive: Boolean(r.retry_reminder_active),
       proofMediaUrl: isSafeMediaUrl(r.proof_media_url) ? r.proof_media_url : '',
       proofMediaType:
-        r.proof_media_type === 'video'
-          ? 'video'
-          : r.proof_media_type === 'image'
-            ? 'image'
-            : '',
+        r.proof_media_type === 'video' ||
+        r.proof_media_type === 'image' ||
+        r.proof_media_type === 'file'
+          ? r.proof_media_type
+          : '',
+      proofFileName: r.proof_file_name || '',
+      proofMimeType: r.proof_mime_type || '',
+      proofFileSize: Number(r.proof_file_size ?? 0),
     }));
 
   const { data: bpRows } = await supabase
@@ -458,7 +549,10 @@ export async function insertRunInDb(
     blueprintId?: string | null;
     roomId?: string | null;
     proofMediaUrl?: string;
-    proofMediaType?: 'image' | 'video' | '';
+    proofMediaType?: ProofMediaType | '';
+    proofFileName?: string;
+    proofMimeType?: string;
+    proofFileSize?: number;
     verdict?: ChessVerdict | '';
     verdictBreakdown?: string;
     forfeitReason?: string;
@@ -495,6 +589,9 @@ export async function insertRunInDb(
       timestamp_utc: params.timestampUtc,
       proof_media_url: safeUrl,
       proof_media_type: params.proofMediaType ?? '',
+      proof_file_name: params.proofFileName ?? '',
+      proof_mime_type: params.proofMimeType ?? '',
+      proof_file_size: Math.max(0, Math.round(params.proofFileSize ?? 0)),
       verdict: params.verdict ?? '',
       verdict_breakdown: params.verdictBreakdown ?? '',
       forfeit_reason: params.forfeitReason ?? '',
@@ -527,7 +624,10 @@ export async function updateRunInDb(
     eloDelta?: number;
     honorDelta?: number;
     proofMediaUrl?: string;
-    proofMediaType?: 'image' | 'video' | '';
+    proofMediaType?: ProofMediaType | '';
+    proofFileName?: string;
+    proofMimeType?: string;
+    proofFileSize?: number;
     verdict?: ChessVerdict | '';
     verdictBreakdown?: string;
     forfeitReason?: string;
@@ -557,6 +657,11 @@ export async function updateRunInDb(
       : '';
   }
   if (patch.proofMediaType !== undefined) updatePayload.proof_media_type = patch.proofMediaType;
+  if (patch.proofFileName !== undefined) updatePayload.proof_file_name = patch.proofFileName;
+  if (patch.proofMimeType !== undefined) updatePayload.proof_mime_type = patch.proofMimeType;
+  if (patch.proofFileSize !== undefined) {
+    updatePayload.proof_file_size = Math.max(0, Math.round(patch.proofFileSize));
+  }
   if (patch.verdict !== undefined) updatePayload.verdict = patch.verdict;
   if (patch.verdictBreakdown !== undefined) updatePayload.verdict_breakdown = patch.verdictBreakdown;
   if (patch.forfeitReason !== undefined) updatePayload.forfeit_reason = patch.forfeitReason;
