@@ -266,7 +266,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   {challenge.title}
                 </h2>
                 <p className="mt-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {challenge.category} • Stake ₹{challenge.stakeAmount} • {challenge.checkpointsCount} checkpoints
+                  {challenge.category} • {challenge.checkpointsCount} checkpoints
                 </p>
               </div>
               <div className="font-mono text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums shrink-0">
@@ -382,9 +382,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         {seat.activeChallenge}
                       </p>
                     </div>
-                    <div className="shrink-0 text-right">
+                    <div className="shrink-0">
                       <span className="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                        ₹{seat.stake}
+                        {seat.honor} Honor • {seat.accuracy}%
                       </span>
                       <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
                         {seat.elo} ELO

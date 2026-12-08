@@ -759,10 +759,11 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
                         {seat.activeChallenge}
                       </td>
                       <td className="py-gutter-md px-gutter-md font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums text-right whitespace-nowrap">
-                        {seat.elo} • {seat.honor}
+                        {seat.elo} • {seat.honor} • {seat.accuracy}
                       </td>
                       <td className="py-gutter-md px-gutter-md font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums text-right whitespace-nowrap">
-                        ₹{seat.stake}
+                        {/* Stake removed - ₹ only for personal matches */}
+                        {/* Elo & difficulty for online competition displayed above */}
                       </td>
                       <td className="py-gutter-md px-gutter-md text-right whitespace-nowrap">
                         {isSelf ? (
@@ -770,16 +771,9 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
                             Your Seat
                           </span>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => onChallengeCompetitor(seat)}
-                            aria-label={`Duel ${seat.name}`}
-                            title="Duel Seat"
-                            className="w-9 h-9 sm:w-auto sm:h-auto sm:px-gutter-md sm:py-1 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface inline-flex items-center justify-center gap-1.5 font-label text-label-md hover:bg-light-primary-container dark:hover:bg-dark-primary-container transition-colors whitespace-nowrap cursor-pointer"
-                          >
-                            <SketchIcon name="bolt" className="text-[18px] sm:text-[16px]" />
-                            <span className="hidden sm:inline">Duel Seat</span>
-                          </button>
+                          <>
+                            <span className="w-px bg-light-outline-variant dark:bg-dark-outline-variant" />
+                          </>
                         )}
                       </td>
                     </tr>

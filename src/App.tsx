@@ -881,6 +881,7 @@ export default function App() {
         isRunning: true,
         forfeited: false,
         checkpointsCount: 0,
+        matchMode: 'personal',
       };
       setChallenge(nextChallenge);
 
@@ -1132,9 +1133,9 @@ export default function App() {
           kind: 'challenge',
           icon: 'swords',
           title: `Outgoing Duel to ${seat.handle}`,
-          description: `Challenged Seat #${seat.seatNumber}/10 (${seat.activeChallenge}) • ₹${seat.stake}`,
+          description: `Challenged Seat #${seat.seatNumber}/10 (${seat.activeChallenge}) • ${seat.elo} ELO`,
           mobileDescription: `${seat.handle} • Seat #${seat.seatNumber}`,
-          tabletDescription: `${seat.handle} • ₹${seat.stake}`,
+          tabletDescription: `${seat.handle} • ${seat.elo} ELO`,
           idleLabel: 'Withdraw',
           mobileIdleLabel: 'Cancel',
           settledLabel: 'Withdrawn',
@@ -1254,6 +1255,40 @@ export default function App() {
     setRoomInvites(SAMPLE_ROOM_INVITES);
     showNotice('Sample room invite tickets loaded.');
   }, [showNotice]);
+
+  const handleAcceptFriendship = useCallback(
+    (friendship: FriendshipRecord) => {
+      // Accept the friendship request
+      if (!supabase) return;
+      void supabase
+        .from('friendships')
+        .update({ status: 'accepted' })
+        .eq('id', friendship.id);
+      // Update local state
+      setFriendships((prev) =>
+        prev.map((f) => (f.id === friendship.id ? { ...f, status: 'accepted' } : f))
+      );
+      showNotice(`Friend request accepted — @${friendship.friend.username} is now a friend.`);
+    },
+    []
+  );
+
+  const handleDeclineFriendship = useCallback(
+    (friendshipId: string) => {
+      // Decline the friendship request
+      if (!supabase) return;
+      void supabase
+        .from('friendships')
+        .update({ status: 'declined' })
+        .eq('id', friendshipId);
+      // Update local state
+      setFriendships((prev) =>
+        prev.map((f) => (f.id === friendshipId ? { ...f, status: 'declined' } : f))
+      );
+      showNotice('Friend request declined.');
+    },
+    []
+  );
 
   const pendingInvitesCount = roomInvites.filter((i) => i.status === 'pending').length;
 
@@ -1425,10 +1460,13 @@ export default function App() {
                   invites={roomInvites}
                   feed={feed}
                   auditEntries={auditEntries}
+                  friendships={friendships}
                   onAcceptInvite={handleAcceptInvite}
                   onDismissInvite={handleDismissInvite}
                   onLaunchAcceptedInvite={handleLaunchAcceptedInvite}
                   onRestoreInvites={handleRestoreInvites}
+                  onAcceptFriendship={handleAcceptFriendship}
+                  onDeclineFriendship={handleDeclineFriendship}
                 />
               )}
 

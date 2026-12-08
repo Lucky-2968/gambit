@@ -68,6 +68,7 @@ export function createFreshChallenge(account: UserAccount): Challenge {
     isRunning: false,
     forfeited: false,
     checkpointsCount: 0,
+    matchMode: 'personal',
   };
 }
 

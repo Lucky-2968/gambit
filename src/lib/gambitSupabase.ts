@@ -191,6 +191,7 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
         isRunning: false,
         forfeited: false,
         checkpointsCount: Number(latestActiveRun.checkpoints_count ?? 0),
+        matchMode: 'personal',
       }
     : null;
 
@@ -748,7 +749,7 @@ export async function fetchRoomSeats(roomId: string): Promise<RoomSeat[]> {
   const userIds = Array.from(new Set(members.map((m) => m.user_id)));
   const { data: profiles } = await supabase
     .from('user_profiles')
-    .select('id, username, display_name, elo, honor')
+    .select('id, username, display_name, elo, honor, accuracy')
     .in('id', userIds);
 
   const profileMap = new Map<string, any>();
@@ -766,8 +767,9 @@ export async function fetchRoomSeats(roomId: string): Promise<RoomSeat[]> {
       name: p?.display_name || username,
       elo: Number(p?.elo ?? 1000),
       honor: Number(p?.honor ?? 100),
+      accuracy: Number(p?.accuracy ?? 100),
       activeChallenge: m.active_challenge || 'Calibration Sprint',
-      stake: Number(m.stake_amount ?? 0),
+      isOnlineMatch: true,
       status: (m.status as RoomSeat['status']) || 'Open Challenge',
     };
   });

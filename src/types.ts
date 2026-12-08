@@ -75,6 +75,14 @@ export interface Challenge {
   isRunning: boolean;
   forfeited: boolean;
   checkpointsCount: number;
+  // New fields for Items 2-6
+  matchMode: 'personal' | 'online';
+  verdict?: 'Brilliant' | 'Great' | 'Solid' | 'Inaccuracy' | 'Mistake' | 'Blunder';
+  verdictBreakdown?: string;
+  proofMediaUrl?: string;
+  proofMediaType?: 'image' | 'video';
+  forfeitReason?: string;
+  forfeitAdvice?: string;
 }
 
 export interface FeedItem {
@@ -113,8 +121,8 @@ export interface RoomSeat {
   name: string;
   elo: number;
   honor: number;
+  accuracy: number;
   activeChallenge: string;
-  stake: number;
   status: 'Active Sprint' | 'Checkpoint Due' | 'Open Challenge';
 }
 
@@ -147,6 +155,13 @@ export interface AuditEntry {
   eloDelta: number;
   honorDelta: number;
   txHash: string;
+  // New fields for Items 5-6
+  proofMediaUrl?: string;
+  proofMediaType?: 'image' | 'video';
+  verdict?: string;
+  verdictBreakdown?: string;
+  forfeitReason?: string;
+  forfeitAdvice?: string;
 }
 
 export interface RoomInvite {

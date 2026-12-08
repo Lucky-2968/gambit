@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AuditEntry, FeedItem, RoomInvite, ThemeMode } from '../types';
+import { AuditEntry, FeedItem, RoomInvite, ThemeMode, FriendshipRecord } from '../types';
 import Shredder from './reactbits/Shredder';
 import StatusMark from './reactbits/StatusMark';
 import TearTicket from './reactbits/TearTicket';
@@ -10,10 +10,13 @@ interface NotificationsViewProps {
   invites: RoomInvite[];
   feed: FeedItem[];
   auditEntries: AuditEntry[];
+  friendships: FriendshipRecord[];
   onAcceptInvite: (invite: RoomInvite) => void;
   onDismissInvite: (invite: RoomInvite) => void;
   onLaunchAcceptedInvite: (invite: RoomInvite) => void;
   onRestoreInvites: () => void;
+  onAcceptFriendship: (friendship: FriendshipRecord) => void;
+  onDeclineFriendship: (friendshipId: string) => void;
 }
 
 function buildTicketArtwork(tone: RoomInvite['accentTone'], theme: ThemeMode): string {
@@ -63,12 +66,17 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
   invites,
   feed,
   auditEntries,
+  friendships,
   onAcceptInvite,
   onDismissInvite,
   onLaunchAcceptedInvite,
   onRestoreInvites,
+  onAcceptFriendship,
+  onDeclineFriendship,
 }) => {
-  const [subTab, setSubTab] = useState<'invites' | 'alerts'>('invites');
+  const [subTab, setSubTab] = useState<'invites' | 'alerts' | 'friendships'>(
+    'invites'
+  );
   const [selectedId, setSelectedId] = useState<string | null>(invites[0]?.id ?? null);
 
   const pendingInvites = useMemo(
@@ -78,6 +86,15 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
   const resolvedInvites = useMemo(
     () => invites.filter((inv) => inv.status !== 'pending'),
     [invites]
+  );
+
+  // Friendships sub-tab state
+  const [pendingFriendships, setPendingFriendships] = useState<FriendshipRecord[]>(() =>
+    friendships.filter((f) => f.status === 'pending')
+  );
+  const acceptedFriendships = useMemo(
+    () => friendships.filter((f) => f.status === 'accepted'),
+    [friendships]
   );
 
   // Pick the active ticket to display on the TearTicket stage:
@@ -586,6 +603,114 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
               ))}
             </div>
           </article>
+        </div>
+      )}
+      {subTab === 'friendships' && (
+        /* Friendships Sub-tab */
+        <div className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-6 md:p-8 shadow-sm dark:shadow-none flex flex-col gap-4">
+          <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+            Friendships
+          </h2>
+          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Manage your friend requests and connections
+          </p>
+
+          {/* Incoming Requests */}
+          {pendingFriendships.length > 0 && (
+            <div className="space-y-3">
+              <h3 className="font-title text-title-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Incoming Requests ({pendingFriendships.length})
+              </h3>
+              {pendingFriendships.map((friendship) => (
+                <div
+                  key={friendship.id}
+                  className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-4 flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <StatusMark
+                      status="pending"
+                      color={isDark ? '#FFB77D' : '#8D4B00'}
+                      size={16}
+                      fontSize={12}
+                      className="mt-0.5 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                        {friendship.friend.displayName}
+                      </p>
+                      <p className="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                        @{friendship.friend.username} • {friendship.friend.elo} ELO • {friendship.friend.honor}/100 Honor
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onAcceptFriendship(friendship)}
+                      className="px-4 py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-95 transition-opacity cursor-pointer whitespace-nowrap"
+                    >
+                      Accept
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeclineFriendship(friendship.id)}
+                      className="px-4 py-2 rounded-full bg-light-terracotta dark:bg-dark-terracotta text-light-on-terracotta dark:text-dark-on-terracotta font-mono text-[11px] hover:opacity-95 transition-opacity cursor-pointer whitespace-nowrap"
+                    >
+                      Decline
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Friends List */}
+          {acceptedFriendships.length > 0 && (
+            <div className="space-y-3">
+              <h3 className="font-title text-title-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Friends ({acceptedFriendships.length})
+              </h3>
+              {acceptedFriendships.map((friendship) => (
+                <div
+                  key={friendship.id}
+                  className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-4 flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <StatusMark
+                      status="done"
+                      doneColor="#15803D"
+                      size={16}
+                      fontSize={12}
+                      className="mt-0.5 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                        {friendship.friend.displayName}
+                      </p>
+                      <p className="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                        @{friendship.friend.username} • {friendship.friend.elo} ELO • {friendship.friend.honor}/100 Honor
+                      </p>
+                    </div>
+                  </div>
+                  <p className="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums shrink-0">
+                    Friends since {new Date(friendship.createdAt).toLocaleDateString()}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {pendingFriendships.length === 0 && acceptedFriendships.length === 0 && (
+            <div className="py-8 text-center flex flex-col items-center gap-2">
+              <SketchIcon
+                name="person_add"
+                className="text-headline-lg text-light-on-surface-variant dark:text-dark-on-surface-variant"
+              />
+              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                No friend requests or friends yet
+              </p>
+            </div>
+          )}
         </div>
       )}
     </div>

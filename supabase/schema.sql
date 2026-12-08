@@ -115,6 +115,14 @@ create table if not exists public.runs (
   honor_delta integer not null default 0,
   tx_hash text not null default '',
   timestamp_utc text not null default '',
+  -- New fields for Items 2-6
+  match_mode text not null default 'personal' check (match_mode in ('personal', 'online')),
+  proof_media_url text,
+  proof_media_type text check (proof_media_type in ('image', 'video')),
+  verdict text check (verdict in ('Brilliant', 'Great', 'Solid', 'Inaccuracy', 'Mistake', 'Blunder')),
+  verdict_breakdown text,
+  forfeit_reason text,
+  forfeit_advice text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

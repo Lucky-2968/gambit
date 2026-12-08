@@ -86,6 +86,7 @@ export function createFreshChallenge(level = 1, elo = 1000): Challenge {
     isRunning: false,
     forfeited: false,
     checkpointsCount: 0,
+    matchMode: 'personal',
   };
 }
 
