@@ -5,6 +5,8 @@ html {
   color-scheme: light;
   height: 100%;
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 html.dark {
   color-scheme: dark;
@@ -81,12 +83,12 @@ body,
   --spacing-section: 48px;
   --spacing-page-margin: 24px;
 
-  --font-display: "Crimson Pro", Georgia, serif;
-  --font-headline: "Crimson Pro", Georgia, serif;
-  --font-title: "Recursive", system-ui, sans-serif;
-  --font-body: "Recursive", system-ui, sans-serif;
-  --font-label: "Recursive", system-ui, sans-serif;
-  --font-mono: "Spline Sans Mono", monospace;
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-headline: "Space Grotesk", system-ui, sans-serif;
+  --font-title: "DM Sans", system-ui, sans-serif;
+  --font-body: "DM Sans", system-ui, sans-serif;
+  --font-label: "DM Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
 
   --text-display-lg: 40px;
   --text-display-lg--line-height: 44px;
@@ -1032,3 +1034,34 @@ main article::before,
     rgba(var(--eg-rgb), 0) 100%
   );
 }
+
+/* Ink-bleed theme transition (View Transitions API + snapshot isolation) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 2;
+}
+
+html[data-theme-transitioning="true"] *,
+html[data-theme-transitioning="true"] *::before,
+html[data-theme-transitioning="true"] *::after {
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+

@@ -1,14 +1,21 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { formatCurrency, getCurrencyMeta } from '../lib/currency';
 import {
   calculateDifficultyAndElo,
+  computeTopicBaseline,
   formatDurationShort,
   TOPIC_CATEGORIES,
 } from '../lib/difficulty';
-import { formatFileSize, isSafeMediaUrl } from '../lib/gambitSupabase';
+import {
+  fetchTopicBaselineFromDb,
+  formatFileSize,
+  isSafeMediaUrl,
+} from '../lib/gambitSupabase';
 import {
   BlueprintItem,
   Challenge,
   ChessVerdict,
+  CurrencyCode,
   DifficultyTier,
   FeedItem,
   MatchMode,
@@ -35,6 +42,7 @@ export interface VerdictResultSummary {
   breakdown: string;
   actualSeconds: number;
   targetSeconds: number;
+  baselineSeconds?: number;
   difficulty: string;
   matchMode: MatchMode;
   eloDelta: number;
@@ -47,12 +55,14 @@ interface ArenaViewProps {
   hasActiveRun: boolean;
   blueprints: BlueprintItem[];
   forfeitLogs: RunRecord[];
+  historicalRuns?: RunRecord[];
   lastVerdict: VerdictResultSummary | null;
   feed: FeedItem[];
   elo: number;
   honor: number;
   accuracy: number;
   walletBalance: number;
+  currency?: CurrencyCode;
   utcClock: string;
   onLaunchConfiguredRun: (data: {
     title: string;
@@ -80,15 +90,18 @@ interface ArenaViewProps {
 
 function getVerdictStyle(verdict: ChessVerdict): string {
   switch (verdict) {
+    case 'Mythical':
+      return 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/45';
     case 'Brilliant':
       return 'bg-burnished-amber/20 text-burnished-amber border-burnished-amber/50';
     case 'Great':
       return 'bg-success/15 text-success border-success/40';
-    case 'Solid':
+    case 'Good':
       return 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border-light-outline-variant dark:border-dark-outline-variant';
-    case 'Inaccuracy':
+    case 'Nice':
+      return 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/40';
+    case 'Inaccurate':
       return 'bg-burnished-amber/10 text-burnished-amber border-burnished-amber/30';
-    case 'Mistake':
     case 'Blunder':
       return 'bg-terracotta/15 text-terracotta border-terracotta/40';
   }
@@ -101,12 +114,14 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
   hasActiveRun,
   blueprints,
   forfeitLogs,
+  historicalRuns = [],
   lastVerdict,
   feed,
   elo,
   honor,
   accuracy,
   walletBalance,
+  currency,
   utcClock,
   onLaunchConfiguredRun,
   onOpenNewChallenge,
@@ -124,6 +139,11 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
   onFeedUndo,
   onFeedSettle,
 }) => {
+  const currencyMeta = useMemo(
+    () => getCurrencyMeta(currency ?? user.currency),
+    [currency, user.currency]
+  );
+
   // Idle Selection & Configuration state
   const [setupMode, setSetupMode] = useState<MatchMode>('personal');
   const [setupTitle, setSetupTitle] = useState('Focused Execution Block');
@@ -131,10 +151,44 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
   const [setupDuration, setSetupDuration] = useState(45);
   const [setupStake, setSetupStake] = useState(0);
   const [customExtendMins, setCustomExtendMins] = useState(5);
+  const [communityBaseline, setCommunityBaseline] = useState<{
+    communityCount: number;
+    communityAvgSeconds: number | null;
+  }>({ communityCount: 0, communityAvgSeconds: null });
+
+  const trackedCategory = hasActiveRun ? challenge.category : setupCategory;
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void fetchTopicBaselineFromDb(trackedCategory).then((res) => {
+        if (active) setCommunityBaseline(res);
+      });
+    }, 180);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [trackedCategory]);
 
   const setupCalc = useMemo(
     () => calculateDifficultyAndElo(setupCategory, setupDuration),
     [setupCategory, setupDuration]
+  );
+
+  const setupBaselineStats = useMemo(
+    () =>
+      computeTopicBaseline({
+        category: setupCategory,
+        communityCount: communityBaseline.communityCount,
+        communityAvgSeconds: communityBaseline.communityAvgSeconds,
+        localRuns: historicalRuns,
+      }),
+    [
+      communityBaseline.communityAvgSeconds,
+      communityBaseline.communityCount,
+      historicalRuns,
+      setupCategory,
+    ]
   );
 
   const activeRunCalc = useMemo(
@@ -144,6 +198,22 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
         Math.max(5, Math.round(challenge.targetSeconds / 60))
       ),
     [challenge.category, challenge.targetSeconds]
+  );
+
+  const activeBaselineStats = useMemo(
+    () =>
+      computeTopicBaseline({
+        category: challenge.category,
+        communityCount: communityBaseline.communityCount,
+        communityAvgSeconds: communityBaseline.communityAvgSeconds,
+        localRuns: historicalRuns,
+      }),
+    [
+      challenge.category,
+      communityBaseline.communityAvgSeconds,
+      communityBaseline.communityCount,
+      historicalRuns,
+    ]
   );
 
   const activeFeedCount = feed.filter((item) => item.status !== 'settled').length;
@@ -168,8 +238,15 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
   const trackColor = theme === 'dark' ? '#353532' : '#E5DDD0';
   const thumbColor = theme === 'dark' ? '#FAF7F2' : '#1C1917';
   const totalAvailablePool = walletBalance + (challenge.stakeLocked ? challenge.stakeAmount : 0);
-  const maxStake = Math.max(500, Math.floor(totalAvailablePool / 50) * 50);
-  const maxSetupStake = Math.max(500, Math.floor(walletBalance / 50) * 50);
+  const maxStake = Math.max(
+    currencyMeta.maxDefaultCap,
+    Math.floor(Math.max(totalAvailablePool, challenge.stakeAmount) / currencyMeta.step) *
+      currencyMeta.step
+  );
+  const maxSetupStake = Math.max(
+    currencyMeta.maxDefaultCap,
+    Math.floor(Math.max(walletBalance, setupStake) / currencyMeta.step) * currencyMeta.step
+  );
 
   const handleApplyBlueprint = (bp: BlueprintItem) => {
     setSetupTitle(bp.title);
@@ -210,7 +287,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
             feed.map((item) => (
               <div
                 key={item.id}
-                className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-sm flex items-center justify-between gap-gutter-sm"
+                className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-3.5 flex items-center justify-between gap-gutter-sm"
               >
                 <div className="flex items-start gap-2 min-w-0">
                   <StatusMark
@@ -543,7 +620,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                 >
                   <div className="font-title text-title-sm">Personal Match</div>
                   <div className="font-body text-[12px] opacity-85">
-                    Personal vault stake (₹) optional • Does not affect Online ELO
+                    Self-stake ({currencyMeta.symbol}) optional • Unranked
                   </div>
                 </button>
                 <button
@@ -591,13 +668,13 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                     className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3.5 text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
                   />
                 </label>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {TOPIC_CATEGORIES.slice(0, 6).map((t) => (
                     <button
                       key={t.label}
                       type="button"
                       onClick={() => setSetupCategory(t.label)}
-                      className={`px-2.5 py-1 rounded-full font-mono text-[10px] border transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-full font-mono text-[10px] border transition-colors cursor-pointer ${
                         setupCategory.trim().toUpperCase() === t.label
                           ? 'border-burnished-amber bg-burnished-amber/15 text-burnished-amber'
                           : 'border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant'
@@ -621,13 +698,13 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                     {setupDuration} minutes
                   </span>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {[25, 45, 60, 90, 120].map((mins) => (
                     <button
                       key={mins}
                       type="button"
                       onClick={() => setSetupDuration(mins)}
-                      className={`px-3 py-1 rounded-full font-mono text-mono-sm border cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-full font-mono text-mono-sm border cursor-pointer ${
                         setupDuration === mins
                           ? 'border-burnished-amber bg-burnished-amber/15 text-burnished-amber'
                           : 'border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant'
@@ -660,22 +737,36 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                 />
               </div>
 
-              {setupMode === 'personal' ? (
-                <div className="flex flex-col gap-1 pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
-                  <div className="flex items-center justify-between">
+              {setupMode === 'personal' && (
+                <div className="flex flex-col gap-2.5 pt-3.5 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                      Personal Vault Stake (Optional)
+                      Self-Stake Amount (Vault: {formatCurrency(walletBalance, currencyMeta.code)})
                     </span>
-                    <span className="font-mono text-mono-md text-burnished-amber tabular-nums">
-                      ₹{setupStake} (Vault: ₹{walletBalance.toLocaleString('en-IN')})
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        {currencyMeta.symbol}
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={Math.max(maxSetupStake, 1000000)}
+                        step={currencyMeta.step}
+                        value={setupStake}
+                        onChange={(e) =>
+                          setSetupStake(Math.max(0, Math.round(Number(e.target.value) || 0)))
+                        }
+                        aria-label="Custom self-stake amount"
+                        className="w-24 h-8 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-2 font-mono text-mono-sm text-right text-burnished-amber tabular-nums focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+                      />
+                    </div>
                   </div>
                   <ElasticSlider
-                    value={setupStake}
+                    value={Math.min(maxSetupStake, setupStake)}
                     startingValue={0}
                     maxValue={maxSetupStake}
                     isStepped={true}
-                    stepSize={50}
+                    stepSize={currencyMeta.step}
                     onChange={setSetupStake}
                     leftIcon={null}
                     rightIcon={null}
@@ -691,22 +782,33 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                     ariaLabel="Personal vault stake amount"
                     className="w-full"
                   />
-                </div>
-              ) : (
-                <div className="rounded-lg bg-burnished-amber/10 border border-burnished-amber/30 p-3 flex flex-col gap-1">
-                  <div className="flex items-center justify-between font-mono text-mono-sm">
-                    <span className="text-burnished-amber font-semibold">
-                      Calculated Difficulty: {setupCalc.difficulty}
+                  {setupStake > walletBalance && (
+                    <span className="font-mono text-[11px] text-burnished-amber">
+                      Add funds in Vault &amp; Audit before locking {formatCurrency(setupStake, currencyMeta.code)}.
                     </span>
-                    <span className="text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                      +{setupCalc.eloReward} / -{setupCalc.eloPenalty} ELO
-                    </span>
-                  </div>
-                  <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {setupCalc.rationale}
-                  </p>
+                  )}
                 </div>
               )}
+
+              <div className="rounded-lg bg-burnished-amber/10 border border-burnished-amber/30 p-4 flex flex-col gap-1.5">
+                <div className="flex items-center justify-between font-mono text-mono-sm">
+                  <span className="text-burnished-amber font-semibold">
+                    Auto Difficulty: {setupCalc.difficulty}
+                  </span>
+                  <span className="text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                    {setupMode === 'online'
+                      ? `+${setupCalc.eloReward} / -${setupCalc.eloPenalty} ELO`
+                      : `Baseline ${formatDurationShort(setupBaselineStats.blendedBaselineSeconds)}`}
+                  </span>
+                </div>
+                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Baseline time: {formatDurationShort(setupBaselineStats.blendedBaselineSeconds)} •{' '}
+                  {setupBaselineStats.sourceLabel}.{' '}
+                  {setupMode === 'online'
+                    ? setupCalc.rationale
+                    : 'Completing noticeably faster than baseline prompts category verification.'}
+                </p>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -734,7 +836,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                   Click to load
                 </span>
               </div>
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2.5">
                 {blueprints.slice(0, 4).map((bp) => {
                   const bpCalc = calculateDifficultyAndElo(bp.category, bp.durationMinutes);
                   return (
@@ -742,7 +844,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                       key={bp.id}
                       type="button"
                       onClick={() => handleApplyBlueprint(bp)}
-                      className="text-left rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low/70 dark:bg-dark-surface-container/70 hover:border-burnished-amber p-3 transition-colors cursor-pointer"
+                      className="text-left rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low/70 dark:bg-dark-surface-container/70 hover:border-burnished-amber p-3.5 sm:p-4 transition-colors cursor-pointer"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
@@ -752,7 +854,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                           {bp.durationMinutes}m • {bpCalc.difficulty}
                         </span>
                       </div>
-                      <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
+                      <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
                         {bp.category}
                       </p>
                     </button>
@@ -771,11 +873,11 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                     {forfeitLogs.length}
                   </span>
                 </div>
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-2.5">
                   {forfeitLogs.slice(0, 3).map((run) => (
                     <div
                       key={run.id}
-                      className="rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container p-3 flex flex-col gap-1.5"
+                      className="rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container p-4 flex flex-col gap-2"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
@@ -796,12 +898,12 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                           {run.forfeitAdvice}
                         </p>
                       )}
-                      <div className="flex items-center justify-end gap-2 pt-1">
+                      <div className="flex items-center justify-end gap-2 pt-2">
                         <button
                           type="button"
                           onClick={() => onDeleteForfeit(run.id)}
                           aria-label={`Delete forfeit entry ${run.title}`}
-                          className="px-2.5 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-terracotta font-label text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                          className="px-3 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-terracotta font-label text-[11px] inline-flex items-center gap-1 cursor-pointer"
                         >
                           <SketchIcon name="delete" className="text-[13px]" />
                           <span>Delete</span>
@@ -809,7 +911,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onRetryForfeit(run)}
-                          className="px-3 py-1 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                          className="px-3.5 py-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-[11px] inline-flex items-center gap-1 cursor-pointer"
                         >
                           <SketchIcon name="restart_alt" className="text-[13px]" />
                           <span>Retry</span>
@@ -834,14 +936,17 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
       {/* Challenge Header */}
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-gutter-sm md:gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs lg:gap-gutter-sm">
-          <div className="flex flex-wrap items-center gap-gutter-xs lg:gap-gutter-sm">
-            <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-mono text-mono-sm tabular-nums">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center px-3 py-1.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-mono text-mono-sm tabular-nums">
               {challenge.matchMode === 'online'
                 ? `Online Ranked • ${challenge.difficulty}`
-                : 'Personal Match • Unranked'}
+                : `Personal Match • ${challenge.difficulty}`}
             </span>
-            <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm md:text-label-md">
+            <span className="inline-flex items-center px-3 py-1.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm md:text-label-md">
               {challenge.levelBadge}
+            </span>
+            <span className="inline-flex items-center px-3 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+              Baseline {formatDurationShort(challenge.baselineSeconds ?? activeBaselineStats.blendedBaselineSeconds)}
             </span>
           </div>
 
@@ -892,23 +997,23 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
             />
 
             {/* Extend Time Controls */}
-            <div className="w-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="w-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
               <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant inline-flex items-center gap-1.5">
                 <SketchIcon name="timer" className="text-[15px] text-burnished-amber" />
                 <span>Extend Target Time ({Math.round(challenge.targetSeconds / 60)}m)</span>
               </span>
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
                 {[5, 10, 15].map((mins) => (
                   <button
                     key={mins}
                     type="button"
                     onClick={() => onExtendTime(mins)}
-                    className="px-2.5 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[11px] text-light-on-surface dark:text-dark-on-surface hover:border-burnished-amber cursor-pointer"
+                    className="px-3 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[11px] text-light-on-surface dark:text-dark-on-surface hover:border-burnished-amber cursor-pointer"
                   >
                     +{mins}m
                   </button>
                 ))}
-                <div className="inline-flex items-center gap-1">
+                <div className="inline-flex items-center gap-1.5">
                   <input
                     type="number"
                     min={1}
@@ -918,12 +1023,12 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                       setCustomExtendMins(Math.max(1, Math.min(120, Number(e.target.value) || 5)))
                     }
                     aria-label="Custom extend minutes"
-                    className="w-12 h-7 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 font-mono text-[11px] text-center text-light-on-surface dark:text-dark-on-surface"
+                    className="w-14 h-8 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2.5 font-mono text-[11px] text-center text-light-on-surface dark:text-dark-on-surface"
                   />
                   <button
                     type="button"
                     onClick={() => onExtendTime(customExtendMins)}
-                    className="px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px] cursor-pointer"
+                    className="px-3 py-1.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px] cursor-pointer"
                   >
                     +Add
                   </button>
@@ -981,7 +1086,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
 
             {/* Attached Media / File Proof Preview (if submitted) */}
             {challenge.proofMediaUrl && isSafeMediaUrl(challenge.proofMediaUrl) && (
-              <div className="w-full rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container p-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="w-full rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   {challenge.proofMediaType === 'video' ? (
                     <video
@@ -1024,7 +1129,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                       target="_blank"
                       rel="noreferrer"
                       download={challenge.proofFileName || undefined}
-                      className="px-3 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-burnished-amber hover:border-burnished-amber"
+                      className="px-3.5 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-burnished-amber hover:border-burnished-amber"
                     >
                       Open File
                     </a>
@@ -1032,7 +1137,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                   <button
                     type="button"
                     onClick={onOpenCheckIn}
-                    className="px-3 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface dark:text-dark-on-surface hover:border-burnished-amber cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface dark:text-dark-on-surface hover:border-burnished-amber cursor-pointer"
                   >
                     Replace
                   </button>
@@ -1041,7 +1146,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
             )}
 
             {/* Verification Bar */}
-            <div className="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-gutter-sm md:px-gutter-md py-gutter-xs md:py-gutter-sm flex items-center justify-between gap-gutter-xs md:gap-gutter-sm">
+            <div className="w-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-4 py-3 flex items-center justify-between gap-gutter-sm">
               <div className="flex items-center gap-2 md:gap-gutter-sm min-w-0">
                 <StatusMark
                   status={sprintMarkStatus}
@@ -1089,36 +1194,51 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
 
           {challenge.matchMode === 'personal' ? (
             <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md lg:p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-sm lg:gap-gutter-md">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <div>
                   <h3 className="font-title text-title-sm lg:text-title-md text-light-on-surface dark:text-dark-on-surface">
                     Personal Stake Finalization
                   </h3>
                   <p className="hidden md:block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     {challenge.stakeLocked
-                      ? `₹${challenge.stakeAmount} locked • Click capsule to release`
-                      : `Personal matches only • ₹${challenge.stakeAmount} vault allocation`}
+                      ? `${formatCurrency(challenge.stakeAmount, currencyMeta.code)} locked • Click capsule to release`
+                      : `Personal matches only • ${formatCurrency(challenge.stakeAmount, currencyMeta.code)} vault allocation`}
                   </p>
                 </div>
-                <span className="font-mono text-mono-sm md:text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                  ₹{challenge.stakeAmount}
-                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {currencyMeta.symbol}
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={Math.max(maxStake, 1000000)}
+                    step={currencyMeta.step}
+                    disabled={challenge.stakeLocked}
+                    value={challenge.stakeAmount}
+                    onChange={(e) =>
+                      onChangeStakeAmount(Math.max(0, Math.round(Number(e.target.value) || 0)))
+                    }
+                    aria-label="Edit personal stake amount"
+                    className="w-24 h-8 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-2 font-mono text-mono-sm text-right text-light-on-surface dark:text-dark-on-surface tabular-nums disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+                  />
+                </div>
               </div>
 
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                  <span>₹0</span>
+                  <span>{formatCurrency(0, currencyMeta.code)}</span>
                   <span className="font-label text-label-sm">
                     {challenge.stakeLocked ? 'Stake Locked in Personal Vault' : 'Dial Stake Allocation'}
                   </span>
-                  <span>₹{maxStake}</span>
+                  <span>{formatCurrency(maxStake, currencyMeta.code)}</span>
                 </div>
                 <ElasticSlider
-                  value={challenge.stakeAmount}
+                  value={Math.min(maxStake, challenge.stakeAmount)}
                   startingValue={0}
                   maxValue={maxStake}
                   isStepped={true}
-                  stepSize={50}
+                  stepSize={currencyMeta.step}
                   onChange={onChangeStakeAmount}
                   leftIcon={null}
                   rightIcon={null}
@@ -1140,24 +1260,25 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
 
               <SlideCommit
                 amount={challenge.stakeAmount}
+                currency={currencyMeta.code}
                 locked={challenge.stakeLocked}
                 onToggle={onToggleStake}
               />
             </article>
           ) : (
-            <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-burnished-amber/40 p-gutter-md lg:p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-2">
+            <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-burnished-amber/40 p-gutter-md lg:p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <h3 className="font-title text-title-sm lg:text-title-md text-light-on-surface dark:text-dark-on-surface">
                   Online Ranked Stakes
                 </h3>
-                <span className="px-2.5 py-0.5 rounded-full bg-burnished-amber/15 text-burnished-amber font-mono text-mono-sm">
+                <span className="px-3 py-1 rounded-full bg-burnished-amber/15 text-burnished-amber font-mono text-mono-sm">
                   {activeRunCalc.difficulty}
                 </span>
               </div>
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 {activeRunCalc.rationale}
               </p>
-              <div className="pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between font-mono text-mono-sm">
+              <div className="pt-3 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between font-mono text-mono-sm">
                 <span className="text-success">Win: +{activeRunCalc.eloReward} ELO</span>
                 <span className="text-terracotta">Forfeit: -{activeRunCalc.eloPenalty} ELO</span>
               </div>

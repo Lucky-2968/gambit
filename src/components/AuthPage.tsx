@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { createFreshAccount, normalizeUsername } from '../data/initialData';
+import { detectDefaultCurrencyCode, formatCurrency } from '../lib/currency';
 import { ThemeMode, UserAccount } from '../types';
 import { SketchIcon } from './SketchIcon';
 import { supabase } from '../lib/supabase';
@@ -17,7 +18,7 @@ interface AuthPageProps {
   redirectNotice?: string | null;
   lastRegisteredDraft: RegisteredUserDraft | null;
   theme: ThemeMode;
-  onToggleTheme: () => void;
+  onToggleTheme: (event?: React.MouseEvent<HTMLElement>) => void;
   onNavigate: (path: string) => void;
   onRegisterAccount: (draft: RegisteredUserDraft) => void;
   onAuthenticate: (account: UserAccount) => void;
@@ -466,7 +467,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           {showRegisteredBanner && (
             <div
               role="status"
-              className="rounded-lg border border-success/35 bg-success/10 px-3.5 py-2.5 flex items-start justify-between gap-2 text-body-sm text-light-on-surface dark:text-dark-on-surface"
+              className="rounded-lg border border-success/35 bg-success/10 px-4 py-3 flex items-start justify-between gap-2 text-body-sm text-light-on-surface dark:text-dark-on-surface"
             >
               <div className="flex items-start gap-2 min-w-0">
                 <SketchIcon name="check_circle" className="text-[18px] text-success shrink-0 mt-0.5" />
@@ -488,7 +489,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           {redirectNotice && !showRegisteredBanner && (
             <div
               role="status"
-              className="rounded-lg border border-burnished-amber/35 bg-burnished-amber/10 px-3.5 py-2.5 flex items-start gap-2 text-body-sm text-light-on-surface dark:text-dark-on-surface"
+              className="rounded-lg border border-burnished-amber/35 bg-burnished-amber/10 px-4 py-3 flex items-start gap-2 text-body-sm text-light-on-surface dark:text-dark-on-surface"
             >
               <SketchIcon name="info" className="text-[18px] text-burnished-amber shrink-0 mt-0.5" />
               <span>{redirectNotice}</span>
@@ -503,7 +504,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   {resetSent && (
                     <div
                       role="status"
-                      className="rounded-lg border border-success/35 bg-success/10 px-3.5 py-2.5 text-body-sm text-light-on-surface dark:text-dark-on-surface"
+                      className="rounded-lg border border-success/35 bg-success/10 px-4 py-3 text-body-sm text-light-on-surface dark:text-dark-on-surface"
                     >
                       If an account matches <span className="font-mono">{resetEmail.trim()}</span>, password reset instructions have been prepared.
                     </div>
@@ -512,7 +513,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   {resetError && (
                     <div
                       role="alert"
-                      className="rounded-lg border border-terracotta/40 bg-terracotta/10 px-3.5 py-2.5 text-body-sm text-terracotta dark:text-dark-secondary"
+                      className="rounded-lg border border-terracotta/40 bg-terracotta/10 px-4 py-3 text-body-sm text-terracotta dark:text-dark-secondary"
                     >
                       {resetError}
                     </div>
@@ -560,7 +561,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   {loginError && (
                     <div
                       role="alert"
-                      className="rounded-lg border border-terracotta/40 bg-terracotta/10 px-3.5 py-2.5 text-body-sm text-terracotta dark:text-dark-secondary"
+                      className="rounded-lg border border-terracotta/40 bg-terracotta/10 px-4 py-3 text-body-sm text-terracotta dark:text-dark-secondary"
                     >
                       {loginError}
                     </div>
@@ -673,7 +674,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   Isolated Fresh Workspace
                 </p>
                 <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant leading-relaxed">
-                  Guest sessions start clean at Level 1 with 100 Honor, 1000 Elo, and a ₹0 vault so you can explore the chronograph dial, blueprints, and rooms without registering.
+                  Guest sessions start clean at Level 1 with 100 Honor, 1000 Elo, and a {formatCurrency(0, detectDefaultCurrencyCode())} vault so you can explore the chronograph dial, blueprints, and rooms without registering.
                 </p>
               </div>
 
@@ -706,7 +707,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               {regErrors.general && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-terracotta/40 bg-terracotta/10 px-3.5 py-2.5 text-body-sm text-terracotta dark:text-dark-secondary"
+                  className="rounded-lg border border-terracotta/40 bg-terracotta/10 px-4 py-3 text-body-sm text-terracotta dark:text-dark-secondary"
                 >
                   {regErrors.general}
                 </div>

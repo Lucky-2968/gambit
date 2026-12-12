@@ -19,6 +19,7 @@ create table if not exists public.user_profiles (
   accuracy integer not null default 100 check (accuracy >= 0 and accuracy <= 100),
   wallet_balance integer not null default 0 check (wallet_balance >= 0),
   room_credits integer not null default 0 check (room_credits >= 0),
+  preferred_currency text not null default 'INR',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -27,6 +28,7 @@ create table if not exists public.user_profiles (
 alter table public.user_profiles add column if not exists bio text not null default '';
 alter table public.user_profiles add column if not exists wallet_balance integer not null default 0;
 alter table public.user_profiles add column if not exists room_credits integer not null default 0;
+alter table public.user_profiles add column if not exists preferred_currency text not null default 'INR';
 
 -- 2. Personal Savings & Stake Vault table (1:1 with auth.users)
 create table if not exists public.savings_vault (
@@ -133,8 +135,13 @@ create table if not exists public.runs (
   proof_file_name text not null default '',
   proof_mime_type text not null default '',
   proof_file_size integer not null default 0,
+  baseline_seconds integer not null default 0,
   verdict text not null default '',
   verdict_breakdown text not null default '',
+  verification_notes text not null default '',
+  verification_repo_url text not null default '',
+  verification_quiz_score integer not null default 0,
+  verification_passed boolean not null default false,
   forfeit_reason text not null default '',
   forfeit_advice text not null default '',
   retry_reminder_active boolean not null default false,
@@ -148,13 +155,19 @@ alter table public.runs add column if not exists proof_media_type text not null 
 alter table public.runs add column if not exists proof_file_name text not null default '';
 alter table public.runs add column if not exists proof_mime_type text not null default '';
 alter table public.runs add column if not exists proof_file_size integer not null default 0;
+alter table public.runs add column if not exists baseline_seconds integer not null default 0;
 alter table public.runs add column if not exists verdict text not null default '';
 alter table public.runs add column if not exists verdict_breakdown text not null default '';
+alter table public.runs add column if not exists verification_notes text not null default '';
+alter table public.runs add column if not exists verification_repo_url text not null default '';
+alter table public.runs add column if not exists verification_quiz_score integer not null default 0;
+alter table public.runs add column if not exists verification_passed boolean not null default false;
 alter table public.runs add column if not exists forfeit_reason text not null default '';
 alter table public.runs add column if not exists forfeit_advice text not null default '';
 alter table public.runs add column if not exists retry_reminder_active boolean not null default false;
 
 create index if not exists idx_runs_user_created on public.runs (user_id, created_at desc);
+create index if not exists idx_runs_category_status on public.runs (upper(category), status);
 
 -- 7. Friendships (Requests, Accepted Friends, Declined)
 create table if not exists public.friendships (
@@ -200,6 +213,24 @@ as $$
     select 1 from public.rooms
     where id = p_room_id and (is_public = true or creator_id = auth.uid())
   );
+$$;
+
+-- Aggregate historical completed run baseline by topic across users (privacy-preserving)
+create or replace function public.get_topic_baseline(p_category text)
+returns jsonb
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'sample_count', count(*),
+    'avg_seconds', coalesce(round(avg(elapsed_seconds))::integer, 0)
+  )
+  from public.runs
+  where status = 'completed'
+    and elapsed_seconds >= 60
+    and upper(trim(category)) = upper(trim(coalesce(p_category, '')));
 $$;
 
 -- Join a private (or public) room cleanly by its exact invite code

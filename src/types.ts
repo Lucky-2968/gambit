@@ -4,12 +4,15 @@ export type AppRoute = 'home' | 'login' | 'register' | 'dashboard';
 
 export type NavTab = 'Dashboard' | 'Arena' | 'Blueprints' | 'Rooms' | 'Review' | 'Audit' | 'Notifications' | 'Profile';
 
+export type CurrencyCode = 'INR' | 'USD' | 'EUR' | 'GBP' | 'JPY';
+
 export interface UserAccount {
   id: string;
   displayName: string;
   username: string;
   email: string;
   bio?: string;
+  currency?: CurrencyCode;
   mode: 'registered' | 'signed_in' | 'google' | 'guest';
   level: number;
   exp: number;
@@ -47,12 +50,22 @@ export type MatchMode = 'personal' | 'online';
 export type DifficultyTier = 'Standard' | 'Hard' | 'Extreme' | 'Mythic';
 
 export type ChessVerdict =
+  | 'Mythical'
   | 'Brilliant'
   | 'Great'
-  | 'Solid'
-  | 'Inaccuracy'
-  | 'Mistake'
+  | 'Good'
+  | 'Nice'
+  | 'Inaccurate'
   | 'Blunder';
+
+export interface TopicBaselineStats {
+  category: string;
+  communityCount: number;
+  communityAvgSeconds: number | null;
+  commonBaselineSeconds: number;
+  blendedBaselineSeconds: number;
+  sourceLabel: string;
+}
 
 export interface ArenaRoom {
   id: string;
@@ -100,6 +113,7 @@ export interface Challenge {
   proofMimeType?: string;
   proofFileSize?: number;
   proofTimestampUtc?: string;
+  baselineSeconds?: number;
   roomId?: string | null;
 }
 
@@ -111,6 +125,7 @@ export interface RunRecord {
   matchMode: MatchMode;
   targetSeconds: number;
   elapsedSeconds: number;
+  baselineSeconds?: number;
   checkpointsCount: number;
   status: 'active' | 'completed' | 'forfeited' | 'audit';
   eloDelta: number;
@@ -118,6 +133,10 @@ export interface RunRecord {
   amountDelta: number;
   verdict?: ChessVerdict | '';
   verdictBreakdown?: string;
+  verificationNotes?: string;
+  verificationRepoUrl?: string;
+  verificationQuizScore?: number;
+  verificationPassed?: boolean;
   forfeitReason?: string;
   forfeitAdvice?: string;
   retryReminderActive?: boolean;

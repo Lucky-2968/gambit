@@ -152,11 +152,11 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
       {/* Header & Sub-tab Switcher */}
       <section className="flex flex-wrap items-end justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
-          <div className="flex flex-wrap items-center gap-gutter-xs">
-            <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-mono text-mono-sm tabular-nums">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center px-3.5 py-1.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-mono text-mono-sm tabular-nums">
               {incomingRequests.length} FRIEND REQUESTS • {pendingInvites.length} ROOM PASSES
             </span>
-            <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm md:text-label-md">
+            <span className="inline-flex items-center px-3.5 py-1.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm md:text-label-md">
               Live Friends, Invites &amp; Activity
             </span>
           </div>
@@ -227,7 +227,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
           {/* Incoming Friend Requests */}
           <article className="lg:col-span-7 rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-md">
-            <header className="flex items-center justify-between border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-sm">
+            <header className="flex items-center justify-between border-b border-light-outline-variant dark:border-dark-outline-variant pb-3.5">
               <div>
                 <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
                   Incoming Friend Requests
@@ -308,7 +308,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
           {/* Outgoing Requests + Active Friends Snapshot */}
           <div className="lg:col-span-5 flex flex-col gap-gutter-md">
             <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-sm">
-              <header className="flex items-center justify-between border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-xs">
+              <header className="flex items-center justify-between border-b border-light-outline-variant dark:border-dark-outline-variant pb-3">
                 <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
                   Outgoing Requests
                 </h2>
@@ -322,11 +322,11 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                   No outgoing friend requests waiting for response.
                 </p>
               ) : (
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-2.5">
                   {outgoingRequests.map((req) => (
                     <div
                       key={req.id}
-                      className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-2.5 flex items-center justify-between gap-2"
+                      className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-4 py-3 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
                         <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
@@ -351,7 +351,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
             </article>
 
             <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-sm">
-              <header className="flex items-center justify-between border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-xs">
+              <header className="flex items-center justify-between border-b border-light-outline-variant dark:border-dark-outline-variant pb-3">
                 <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
                   Active Friends
                 </h2>
@@ -365,11 +365,11 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                   Accepted friends appear here and in your Profile directory.
                 </p>
               ) : (
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-2.5">
                   {acceptedFriends.slice(0, 6).map((f) => (
                     <div
                       key={f.id}
-                      className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-2.5 flex items-center justify-between gap-2"
+                      className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-4 py-3 flex items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <StatusMark
@@ -405,7 +405,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
             {/* Left: Interactive TearTicket Acceptance Stage */}
             <article className="lg:col-span-7 rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md md:p-gutter-lg shadow-sm dark:shadow-none flex flex-col justify-between gap-gutter-md overflow-hidden">
-              <header className="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-sm">
+              <header className="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant pb-3.5">
                 <div>
                   <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
                     Room Invite Pass
@@ -481,7 +481,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                           </span>
                         </div>
 
-                        <div className="pt-2 border-t border-current/15 flex flex-col gap-0.5">
+                        <div className="pt-2.5 border-t border-current/15 flex flex-col gap-0.5">
                           <span className="font-mono text-[10px] opacity-65 tabular-nums">
                             {activeTicket.ticketNo}
                           </span>
@@ -494,7 +494,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                   >
                     <div className="h-full w-full p-5 flex flex-col justify-between text-left">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-burnished-amber/20 text-burnished-amber font-mono text-[10px] uppercase tracking-wider">
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-burnished-amber/20 text-burnished-amber font-mono text-[10px] uppercase tracking-wider">
                           {activeTicket.difficulty} • {activeTicket.eloFloor}+ ELO
                         </span>
                         <span className="font-mono text-[10px] opacity-75">
@@ -516,7 +516,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                     </div>
                   </TearTicket>
 
-                  <div className="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm">
+                  <div className="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-4 py-3 flex flex-wrap items-center justify-between gap-gutter-sm">
                     {activeTicket.status === 'accepted' ? (
                       <>
                         <StatusMark
@@ -534,7 +534,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                               onClick={() => setSelectedId(pendingInvites[0].id)}
                               aria-label="Next Invite"
                               title="Next Invite"
-                              className="w-9 h-9 sm:w-auto sm:h-auto sm:px-gutter-sm sm:py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant inline-flex items-center justify-center gap-1 font-label text-label-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high transition-colors cursor-pointer"
+                              className="w-9 h-9 sm:w-auto sm:h-auto sm:px-3.5 sm:py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant inline-flex items-center justify-center gap-1 font-label text-label-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high transition-colors cursor-pointer"
                             >
                               <SketchIcon name="skip_next" className="text-[16px]" />
                               <span className="hidden sm:inline">Next Invite</span>
@@ -545,7 +545,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                             onClick={() => onLaunchAcceptedInvite(activeTicket)}
                             aria-label="Launch in Arena"
                             title="Launch in Arena"
-                            className="w-9 h-9 sm:w-auto sm:h-auto sm:px-gutter-md sm:py-1 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary inline-flex items-center justify-center gap-1 font-label text-label-sm hover:opacity-95 transition-opacity cursor-pointer"
+                            className="w-9 h-9 sm:w-auto sm:h-auto sm:px-4 sm:py-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary inline-flex items-center justify-center gap-1 font-label text-label-sm hover:opacity-95 transition-opacity cursor-pointer"
                           >
                             <SketchIcon name="play_arrow" className="text-[16px]" />
                             <span className="hidden sm:inline">Launch in Arena</span>
@@ -600,7 +600,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
 
             {/* Right: Shredder Dismiss Tray */}
             <article className="lg:col-span-5 rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md md:p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-sm">
-              <header className="flex items-center justify-between gap-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-sm">
+              <header className="flex items-center justify-between gap-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant pb-3.5">
                 <div>
                   <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
                     Dismiss Shredder
@@ -725,7 +725,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                 {resolvedInvites.map((inv) => (
                   <div
                     key={inv.id}
-                    className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-sm flex items-center justify-between gap-gutter-sm"
+                    className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-3.5 flex items-center justify-between gap-gutter-sm"
                   >
                     <div className="flex items-start gap-2 min-w-0">
                       <StatusMark
@@ -751,7 +751,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                         onClick={() => onLaunchAcceptedInvite(inv)}
                         aria-label={`Enter ${inv.challengeTitle}`}
                         title="Enter Arena"
-                        className="shrink-0 w-9 h-9 sm:w-auto sm:h-auto sm:px-gutter-sm sm:py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container inline-flex items-center justify-center gap-1 font-label text-label-sm cursor-pointer"
+                        className="shrink-0 w-9 h-9 sm:w-auto sm:h-auto sm:px-3.5 sm:py-1.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container inline-flex items-center justify-center gap-1 font-label text-label-sm cursor-pointer"
                       >
                         <SketchIcon name="login" className="text-[16px]" />
                         <span className="hidden sm:inline">Enter</span>
@@ -817,7 +817,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                 auditEntries.slice(0, 6).map((entry) => (
                   <div
                     key={entry.id}
-                    className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-sm flex items-center justify-between gap-gutter-sm"
+                    className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-3.5 flex items-center justify-between gap-gutter-sm"
                   >
                     <div className="min-w-0">
                       <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">

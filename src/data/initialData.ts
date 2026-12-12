@@ -1,3 +1,4 @@
+import { detectDefaultCurrencyCode } from '../lib/currency';
 import {
   AuditEntry,
   BlueprintItem,
@@ -43,6 +44,7 @@ export function createFreshAccount(params: {
     displayName: cleanDisplay,
     username: cleanUser,
     email: params.email.trim(),
+    currency: detectDefaultCurrencyCode(),
     mode: params.mode,
     level: 1,
     exp: 0,

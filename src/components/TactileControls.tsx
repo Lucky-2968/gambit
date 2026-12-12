@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { formatCurrency } from '../lib/currency';
+import { CurrencyCode } from '../types';
 import { SketchIcon } from './SketchIcon';
 
 interface MagnetWrapProps {
@@ -404,6 +406,7 @@ export const FuseButton: React.FC<FuseButtonProps> = ({
 
 interface SlideCommitProps {
   amount: number;
+  currency?: CurrencyCode;
   locked: boolean;
   onToggle: (nextLocked: boolean) => void;
   compactLabel?: boolean;
@@ -411,6 +414,7 @@ interface SlideCommitProps {
 
 export const SlideCommit: React.FC<SlideCommitProps> = ({
   amount,
+  currency,
   locked,
   onToggle,
   compactLabel = false,
@@ -463,14 +467,20 @@ export const SlideCommit: React.FC<SlideCommitProps> = ({
       data-phase={locked ? 'done' : 'idle'}
     >
       <span className="slide-commit__label font-label text-label-md">
-        {compactLabel ? `Slide to lock ₹${amount}` : `Slide to lock ₹${amount} stake`}
+        {compactLabel
+          ? `Slide to lock ${formatCurrency(amount, currency)}`
+          : `Slide to lock ${formatCurrency(amount, currency)} stake`}
       </span>
       <div
         ref={capRef}
         className="slide-commit__capsule"
         role="slider"
         tabIndex={0}
-        aria-label={locked ? 'Stake Locked — click or press Enter to release' : `Slide to lock ₹${amount} stake`}
+        aria-label={
+          locked
+            ? 'Stake Locked — click or press Enter to release'
+            : `Slide to lock ${formatCurrency(amount, currency)} stake`
+        }
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={locked ? 100 : Math.round((dragX / 200) * 100)}

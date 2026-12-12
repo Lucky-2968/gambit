@@ -2,14 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { ThemeMode } from '../types';
 import { HeroParticleCanvas } from './landing/HeroParticleCanvas';
-import { MatrixRainCanvas } from './landing/MatrixRainCanvas';
-import { ScrambleText } from './landing/ScrambleText';
 import { SketchIcon } from './SketchIcon';
 
 interface LandingPageProps {
   theme: ThemeMode;
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
-  onToggleTheme: () => void;
+  onToggleTheme: (event?: React.MouseEvent<HTMLElement>) => void;
   onNavigate: (path: string) => void;
 }
 
@@ -19,160 +17,92 @@ interface SurfacePreset {
   bg: string;
   border: string;
   ink: string;
+  muted: string;
   divider: string;
 }
 
 const SURFACES: Record<SurfacePresetKey, SurfacePreset> = {
   obsidian: {
-    bg: '#11131C',
-    border: 'rgba(229, 193, 123, 0.28)',
+    bg: '#121318',
+    border: 'rgba(229, 193, 123, 0.22)',
     ink: '#F4F1EA',
-    divider: 'rgba(255, 255, 255, 0.1)',
+    muted: '#9CA3B8',
+    divider: 'rgba(255, 255, 255, 0.08)',
   },
   stone: {
-    bg: '#F3EFE7',
-    border: 'rgba(28, 25, 23, 0.18)',
+    bg: '#F4EFE6',
+    border: 'rgba(28, 25, 23, 0.14)',
     ink: '#1C1917',
-    divider: 'rgba(28, 25, 23, 0.12)',
+    muted: '#6E645A',
+    divider: 'rgba(28, 25, 23, 0.1)',
   },
   rose: {
-    bg: '#1F1318',
-    border: 'rgba(217, 119, 87, 0.38)',
-    ink: '#F9ECE8',
-    divider: 'rgba(249, 236, 232, 0.14)',
+    bg: '#1C1317',
+    border: 'rgba(217, 119, 87, 0.28)',
+    ink: '#F8ECE8',
+    muted: '#B89FA6',
+    divider: 'rgba(248, 236, 232, 0.12)',
   },
   'light-default': {
     bg: '#FFFFFF',
-    border: 'rgba(28, 25, 23, 0.16)',
+    border: 'rgba(28, 25, 23, 0.12)',
     ink: '#1C1917',
-    divider: 'rgba(28, 25, 23, 0.1)',
+    muted: '#6E645A',
+    divider: 'rgba(28, 25, 23, 0.08)',
   },
 };
 
-const MATRIX_PILLARS = [
-  {
-    code: '01 // CAPTURE',
-    icon: 'photo_camera',
-    title: 'Timed Focus Runs & Proof Verification',
-    desktopDesc:
-      'Mechanical stopwatch sprints paired with camera checkpoint verification, EXIF metadata validation, and UTC timestamp locks.',
-    mobileDesc: 'Stopwatch sprints paired with camera checkpoint EXIF + UTC verification.',
-    scrambleFinal: 'STATUS: EXIF_UTC_VERIFIED',
-  },
-  {
-    code: '02 // HONOR',
-    icon: 'shield',
-    title: 'Honor Score & Gating',
-    desktopDesc:
-      'Dynamic trust thresholds gate high-tier Mythic brackets. Unverified forfeits trigger immediate Honor decay and escrow penalties.',
-    mobileDesc: 'Dynamic trust thresholds gate Mythic brackets and forfeit penalties.',
-    scrambleFinal: 'THRESHOLD: >= 85 HONOR',
-  },
-  {
-    code: '03 // LADDER',
-    icon: 'trophy',
-    title: 'Dual-Track Progression',
-    desktopDesc:
-      "Compete on Track 1's global ranked Elo ladder with Top 10% Mythic caps, or host Track 2 private Elo rooms with custom stakes.",
-    mobileDesc: 'Track 1 ranked ladder and Track 2 private cohort Elo rooms.',
-    scrambleFinal: 'MODE: TRACK_1 | TRACK_2',
-  },
-] as const;
-
-const GRID_MODULES = [
+const CORE_PILLARS = [
   {
     num: '01',
-    code: 'MODULE 01',
-    icon: 'architecture',
-    title: 'Blueprints',
-    desktopDesc:
-      'Structured challenge templates with calibrated hardness ratings, checkpoint intervals, and deterministic win conditions.',
-    mobileDesc: 'Calibrated challenge templates.',
+    title: 'Timed Focus & Flexible Proof',
+    desc: 'Start a timed sprint with an automatic difficulty baseline. Verify checkpoints using live camera photos, short video clips, or uploaded documents and project files.',
   },
   {
     num: '02',
-    code: 'MODULE 02',
-    icon: 'meeting_room',
-    title: 'Private Elo Rooms',
-    desktopDesc:
-      'Isolated cohort arenas with configurable K-factors, invite-only access keys, and independent season leaderboards.',
-    mobileDesc: 'Isolated cohort Elo ladders.',
+    title: 'Honor & Speedrun Verification',
+    desc: 'Consistent finishes build your Honor standing and unlock chess-style verdicts up to Mythical. Unusually fast runs trigger focused checks tailored to your topic.',
   },
   {
     num: '03',
-    code: 'MODULE 03',
-    icon: 'tune',
-    title: 'Recalibration Feed',
-    desktopDesc:
-      'Real-time bracket threshold shifts, Mythic seat defense alerts, and incoming head-to-head sprint challenges.',
-    mobileDesc: 'Live bracket & seat alerts.',
+    title: 'Personal Stakes & Ranked Rooms',
+    desc: 'Commit personal currency stakes on solo goals in your own vault, or enter ranked challenges and private friend rooms judged purely on Elo.',
+  },
+] as const;
+
+const SYSTEM_CAPABILITIES = [
+  {
+    num: '01',
+    title: 'Adaptive Difficulty',
+    desc: 'Every topic blends historical community completion times with sensible baselines to score difficulty and Elo.',
+  },
+  {
+    num: '02',
+    title: 'Private Cohort Rooms',
+    desc: 'Create invite-only or public study and sprint rooms with shared leaderboards and live member standings.',
+  },
+  {
+    num: '03',
+    title: 'Domain Checks',
+    desc: 'Software runs verify repositories and notes; academic runs include concise comprehension checks before top credit.',
   },
   {
     num: '04',
-    code: 'MODULE 04',
-    icon: 'fact_check',
-    title: 'Proof Audit',
-    desktopDesc:
-      'Immutable ledger of submitted camera proofs, peer/arbiter verifications, and escrow settlement receipts.',
-    mobileDesc: 'Immutable EXIF + UTC ledger.',
+    title: 'Personal Stake Vault',
+    desc: 'Self-stakes live strictly inside solo sessions in your local currency—never mixed into online rooms.',
   },
 ] as const;
 
-const SYSTEM_SPEC_ITEMS = [
-  {
-    tag: '01 · TRACKS',
-    shortTag: 'TRACKS',
-    icon: 'hub',
-    title: 'Dual-Track Arena',
-    shortVal: 'T1 + T2',
-    desc: 'Track 1 Public Ranked Ladder + Track 2 Private Cohort Rooms.',
-  },
-  {
-    tag: '02 · VERIFICATION',
-    shortTag: 'PROTOCOL',
-    icon: 'verified_user',
-    title: 'EXIF + UTC Lock',
-    shortVal: 'EXIF + UTC',
-    desc: 'Live camera capture verified against device timestamp & sensor hash.',
-  },
-  {
-    tag: '03 · HONOR',
-    shortTag: 'HONOR',
-    icon: 'shield',
-    title: 'Dynamic Gating',
-    shortVal: '85+ Gate',
-    desc: 'Automated Honor scoring gates Mythic brackets and forfeit penalties.',
-  },
-  {
-    tag: '04 · VAULT',
-    shortTag: 'VAULT',
-    icon: 'lock',
-    title: 'Savings & Stake Vault',
-    shortVal: 'Escrow',
-    desc: 'Self-betting escrow released strictly upon verified checkpoint completion.',
-  },
-  {
-    tag: '05 · K-FACTORS',
-    shortTag: 'K-FACTORS',
-    icon: 'tune',
-    title: 'Room K-Factors',
-    shortVal: '16/32/48',
-    desc: 'Configurable Elo volatility (K=16, K=32, K=48) per private room.',
-  },
-  {
-    tag: '06 · ISOLATION',
-    shortTag: 'ISOLATION',
-    icon: 'security',
-    title: 'Per-User Isolation',
-    shortVal: 'Scoped',
-    desc: 'Strict tenant-scoped wallets, proof ledgers, and private room keys.',
-  },
+const SURFACE_OPTIONS = [
+  { id: 'obsidian', label: 'Obsidian', swatch: '#121318' },
+  { id: 'stone', label: 'Warm Stone', swatch: '#F4EFE6' },
+  { id: 'rose', label: 'Espresso Rose', swatch: '#3B1E26' },
 ] as const;
 
 const ACCENT_OPTIONS = [
-  { id: '#E5C17B', label: 'Champagne Gold', icon: 'auto_awesome' },
-  { id: '#818CF8', label: 'Violet Pulse', icon: 'bolt' },
-  { id: '#10B981', label: 'Emerald Lock', icon: 'lock' },
+  { id: '#E5C17B', label: 'Champagne' },
+  { id: '#C25934', label: 'Terracotta' },
+  { id: '#10B981', label: 'Emerald' },
 ] as const;
 
 export const LandingPage: React.FC<LandingPageProps> = ({
@@ -188,7 +118,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [selectedSurface, setSelectedSurface] = useState<SurfacePresetKey | null>(null);
   const [selectedAccent, setSelectedAccent] = useState<string | null>(null);
 
-  // Sync default preview appearance with theme unless user has explicitly picked a swatch
   useEffect(() => {
     setSelectedSurface(null);
     setSelectedAccent(null);
@@ -200,12 +129,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const activeAccent =
     selectedAccent ?? (theme === 'dark' ? '#E5C17B' : '#B45309');
 
-  const scrollToSection = (id: string) => {
-    const target = document.getElementById(id);
-    if (!target) return;
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
   const handleResetAtelier = () => {
     setAngleDeg(0);
     setSelectedSurface(null);
@@ -214,87 +137,63 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   return (
     <div className="min-h-full flex flex-col bg-[#FAF7F2] dark:bg-[#090A0F] text-[#1C1917] dark:text-[#F4F1EA] transition-colors duration-200 overflow-x-hidden">
-      {/* 1. Floating Telemetry Header */}
-      <header className="sticky top-3 sm:top-4 z-40 px-gutter-md lg:px-gutter-lg pointer-events-none">
-        <div className="max-w-7xl mx-auto rounded-full border border-black/15 dark:border-[#E5C17B]/20 bg-white/85 dark:bg-[#11131C]/80 backdrop-blur-md px-gutter-md lg:px-gutter-lg py-gutter-xs sm:py-gutter-sm flex items-center justify-between gap-gutter-xs sm:gap-gutter-md shadow-lg pointer-events-auto">
-          {/* Emblem + Wordmark */}
+      {/* Minimal Floating Header */}
+      <header className="sticky top-4 z-40 px-gutter-md lg:px-gutter-xl pointer-events-none">
+        <div className="max-w-6xl mx-auto rounded-full border border-black/10 dark:border-white/10 bg-white/80 dark:bg-[#11131C]/80 backdrop-blur-xl px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4 shadow-sm pointer-events-auto">
           <button
             type="button"
             onClick={() => scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="flex items-center gap-1.5 sm:gap-gutter-sm shrink-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-burnished-amber rounded-full"
+            className="flex items-center gap-2.5 shrink-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-burnished-amber rounded-full pr-1"
           >
-            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-sm border border-black/15 dark:border-[#E5C17B]/20 flex items-center justify-center bg-[#F3EFE7] dark:bg-[#171A26] shrink-0">
+            <span className="w-8 h-8 rounded-lg border border-black/10 dark:border-white/10 flex items-center justify-center bg-[#F3EFE7] dark:bg-[#171A26] shrink-0">
               <SketchIcon name="castle" className="text-title-sm text-[#9A4306] dark:text-[#E5C17B]" />
             </span>
             <span className="font-headline text-title-md sm:text-headline-md tracking-tight whitespace-nowrap">
-              GAMBIT
+              Gambit
             </span>
           </button>
 
-          {/* Roman Chapter Jump Links */}
-          <nav aria-label="Chapter navigation" className="hidden lg:flex items-center gap-gutter-md">
-            {[
-              { id: 'hero', label: 'I · Hero' },
-              { id: 'matrix-decode', label: 'II · Matrix Decode' },
-              { id: 'grid-assembly', label: 'III · Grid Assembly' },
-              { id: 'configurator', label: 'IV · Configurator' },
-              { id: 'specs', label: 'V · Specs' },
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => scrollToSection(item.id)}
-                className="font-mono text-mono-sm text-[#6E645A] dark:text-[#9CA3B8] hover:text-[#B45309] dark:hover:text-[#E5C17B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {item.label}
-              </button>
-            ))}
-          </nav>
-
-          {/* Theme Toggle + Auth CTAs */}
-          <div className="flex items-center gap-1.5 sm:gap-gutter-sm shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-black/15 dark:border-[#E5C17B]/20 bg-[#F3EFE7] dark:bg-[#171A26] flex items-center justify-center hover:opacity-85 transition-opacity cursor-pointer shrink-0"
+              className="w-10 h-10 rounded-full border border-black/10 dark:border-white/10 bg-[#F3EFE7]/80 dark:bg-[#171A26] flex items-center justify-center hover:border-[#B45309]/50 dark:hover:border-[#E5C17B]/40 transition-colors cursor-pointer shrink-0"
             >
               <SketchIcon
                 name={theme === 'dark' ? 'light_mode' : 'dark_mode'}
-                className="text-label-lg sm:text-title-sm text-[#9A4306] dark:text-[#E5C17B]"
+                className="text-title-sm text-[#9A4306] dark:text-[#E5C17B]"
               />
             </button>
+
             <button
               type="button"
               onClick={() => onNavigate('/login')}
               aria-label="Sign In"
-              title="Sign In"
-              className="w-8 h-8 sm:w-auto sm:h-auto sm:px-gutter-md sm:py-1.5 rounded-full border border-black/15 dark:border-[#E5C17B]/20 inline-flex items-center justify-center gap-1.5 font-label text-label-sm sm:text-label-md hover:opacity-80 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+              className="hidden sm:inline-flex h-10 px-5 rounded-full border border-black/10 dark:border-white/10 items-center justify-center gap-1.5 font-label text-label-md hover:bg-black/5 dark:hover:bg-white/5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <SketchIcon name="login" className="text-[18px] sm:text-[16px]" />
-              <span className="hidden sm:inline">Sign In</span>
+              <span>Sign In</span>
             </button>
+
             <button
               type="button"
               onClick={() => onNavigate('/register')}
-              aria-label="Register"
-              title="Register"
-              className="w-8 h-8 sm:w-auto sm:h-auto sm:px-gutter-md sm:py-1.5 rounded-full bg-[#1C1917] text-[#FAF7F2] dark:bg-[#E5C17B] dark:text-[#090A0F] inline-flex items-center justify-center gap-1.5 font-label text-label-sm sm:text-label-md hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+              aria-label="Get Started"
+              className="h-10 px-4 sm:px-5 rounded-full bg-[#1C1917] text-[#FAF7F2] dark:bg-[#E5C17B] dark:text-[#090A0F] inline-flex items-center justify-center gap-1.5 font-label text-label-md hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <SketchIcon name="person_add" className="text-[18px] sm:text-[16px]" />
-              <span className="hidden sm:inline">Register</span>
+              <span>Get Started</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="flex flex-col -mt-12 sm:-mt-16">
-        {/* 2. Section I — Hero: Particle Wordmark + Telemetry Header */}
+      <main className="flex flex-col -mt-14">
+        {/* 1. Hero: Interactive GAMBIT Particle Centerpiece */}
         <section
           id="hero"
           ref={heroSectionRef}
-          className="relative min-h-[680px] lg:min-h-[calc(100dvh)] flex flex-col items-center justify-center px-gutter-md lg:px-gutter-xl pt-24 pb-gutter-xl overflow-hidden text-center"
+          className="relative min-h-[640px] lg:min-h-[calc(100dvh)] flex flex-col items-center justify-center px-gutter-md lg:px-gutter-xl pt-24 pb-16 overflow-hidden text-center"
         >
           <div className="absolute inset-0 z-0 pointer-events-auto">
             <HeroParticleCanvas
@@ -304,13 +203,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             />
           </div>
 
-          <div className="relative z-10 max-w-4xl mx-auto w-full flex flex-col items-center text-center gap-gutter-md lg:gap-gutter-lg pointer-events-none">
-            <div className="inline-flex items-center gap-1.5 sm:gap-gutter-sm px-gutter-sm sm:px-gutter-md py-1 sm:py-1.5 rounded-full border border-black/15 dark:border-[#E5C17B]/20 bg-white/85 dark:bg-[#11131C]/80 backdrop-blur-md">
-              <span className="w-2 h-2 rounded-full bg-burnished-amber" aria-hidden="true" />
-              <span className="font-mono text-mono-sm text-[#9A4306] dark:text-[#E5C17B] tracking-widest uppercase">
-                SEASON 01 · DUAL-TRACK ARENA
-              </span>
-            </div>
+          <div className="relative z-10 max-w-3xl mx-auto w-full flex flex-col items-center text-center gap-6 pointer-events-none">
+            <p className="font-mono text-mono-sm text-[#9A4306] dark:text-[#E5C17B] tracking-[0.18em] uppercase">
+              Competitive Accountability
+            </p>
 
             {/* Interactive GAMBIT Particle Wordmark Target Spacer */}
             <div
@@ -320,515 +216,324 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               className="w-full h-28 sm:h-44 flex items-center justify-center"
             />
 
-            <p className="font-body text-body-md sm:text-title-md text-[#6E645A] dark:text-[#9CA3B8] max-w-2xl text-pretty">
-              Competitive accountability engineered like a precision tournament instrument. Lock your focus run, verify checkpoints with live EXIF + UTC proof, and climb ranked Elo ladders or private rooms.
+            <p className="font-body text-body-md sm:text-title-md text-[#5C534A] dark:text-[#9CA3B8] max-w-xl leading-relaxed text-balance">
+              Lock in timed focus runs, verify your work with real proof, and compete on ranked Elo ladders or solo stake vaults.
             </p>
 
-            <div className="flex flex-wrap items-center justify-center gap-gutter-sm sm:gap-gutter-md pointer-events-auto">
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2 pointer-events-auto">
               <button
                 type="button"
                 onClick={() => onNavigate('/register')}
-                aria-label="Register"
-                title="Register"
-                className="w-12 h-12 sm:w-auto sm:h-auto inline-flex items-center justify-center sm:gap-gutter-sm sm:px-gutter-xl sm:py-3.5 rounded-full bg-[#1C1917] text-[#FAF7F2] dark:bg-[#E5C17B] dark:text-[#090A0F] font-label text-label-md sm:text-label-lg shadow-lg hover:scale-[1.03] transition-transform cursor-pointer whitespace-nowrap shrink-0"
+                className="h-12 px-7 rounded-full bg-[#1C1917] text-[#FAF7F2] dark:bg-[#E5C17B] dark:text-[#090A0F] inline-flex items-center justify-center gap-2 font-label text-label-lg shadow-sm hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
               >
-                <SketchIcon name="person_add" className="text-[22px] sm:hidden" />
-                <span className="hidden sm:inline">Register</span>
-                <SketchIcon name="arrow_forward" className="hidden sm:inline-block text-title-sm" />
+                <span>Create Account</span>
+                <SketchIcon name="arrow_forward" className="text-title-sm" />
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('/login')}
-                aria-label="Sign In"
-                title="Sign In"
-                className="w-12 h-12 sm:w-auto sm:h-auto inline-flex items-center justify-center gap-gutter-xs sm:px-gutter-lg sm:py-3.5 rounded-full border border-black/15 dark:border-[#E5C17B]/20 bg-white/85 dark:bg-[#11131C]/80 backdrop-blur-md font-label text-label-md sm:text-label-lg hover:opacity-85 transition-opacity cursor-pointer whitespace-nowrap shrink-0"
+                className="h-12 px-7 rounded-full border border-black/15 dark:border-white/15 bg-white/80 dark:bg-[#11131C]/80 backdrop-blur-md inline-flex items-center justify-center font-label text-label-lg hover:border-[#B45309]/50 dark:hover:border-[#E5C17B]/50 transition-colors cursor-pointer whitespace-nowrap"
               >
-                <SketchIcon name="login" className="text-[22px] sm:hidden" />
-                <span className="hidden sm:inline">Sign In</span>
+                <span>Sign In</span>
               </button>
             </div>
-
-            {/* Live Telemetry Strip */}
-            <div className="grid grid-cols-3 gap-gutter-sm sm:gap-gutter-lg pt-gutter-md border-t border-black/15 dark:border-[#E5C17B]/20 w-full max-w-xl">
-              <div className="flex flex-col items-center gap-1">
-                <SketchIcon
-                  name="verified_user"
-                  className="sm:hidden text-[20px] text-[#9A4306] dark:text-[#E5C17B]"
-                />
-                <span className="hidden sm:block font-mono text-mono-sm text-[#6E645A] dark:text-[#9CA3B8]">
-                  VERIFICATION
-                </span>
-                <span className="font-mono text-[11px] sm:text-mono-md text-[#9A4306] dark:text-[#E5C17B] whitespace-nowrap">
-                  <span className="sm:hidden">EXIF+UTC</span>
-                  <span className="hidden sm:inline">EXIF + UTC LOCK</span>
-                </span>
-              </div>
-              <div className="flex flex-col items-center gap-1">
-                <SketchIcon
-                  name="trophy"
-                  className="sm:hidden text-[20px] text-[#9A4306] dark:text-[#E5C17B]"
-                />
-                <span className="hidden sm:block font-mono text-mono-sm text-[#6E645A] dark:text-[#9CA3B8]">
-                  PROGRESSION
-                </span>
-                <span className="font-mono text-[11px] sm:text-mono-md whitespace-nowrap">
-                  <span className="sm:hidden">T1 &amp; T2</span>
-                  <span className="hidden sm:inline">TRACK 1 &amp; TRACK 2</span>
-                </span>
-              </div>
-              <div className="flex flex-col items-center gap-1">
-                <SketchIcon
-                  name="speed"
-                  className="sm:hidden text-[20px] text-[#9A4306] dark:text-[#E5C17B]"
-                />
-                <span className="hidden sm:block font-mono text-mono-sm text-[#6E645A] dark:text-[#9CA3B8]">
-                  TELEMETRY
-                </span>
-                <span className="font-mono text-[11px] sm:text-mono-md whitespace-nowrap">
-                  <span className="sm:hidden">60FPS</span>
-                  <span className="hidden sm:inline">60FPS KINETIC</span>
-                </span>
-              </div>
-            </div>
           </div>
         </section>
 
-        {/* 3. Section II — Matrix Glyph Reveal Section */}
-        <section
-          id="matrix-decode"
-          className="relative flex flex-col border-t border-black/15 dark:border-[#E5C17B]/20 scroll-mt-16"
-        >
-          <div className="relative py-gutter-xl sm:py-section px-gutter-md lg:px-gutter-xl overflow-hidden">
-            <div className="hidden sm:block absolute inset-0 opacity-25 pointer-events-none">
-              <MatrixRainCanvas theme={theme} />
-            </div>
-
-            <div className="relative z-10 max-w-7xl mx-auto flex flex-col gap-gutter-md sm:gap-gutter-xl">
-              <div className="flex flex-wrap items-end justify-between gap-gutter-md">
-                <div>
-                  <span className="font-mono text-mono-sm text-[#9A4306] dark:text-[#E5C17B] uppercase tracking-widest">
-                    II · MATRIX DECODE
-                  </span>
-                  <h2 className="font-display text-display-lg-mobile sm:text-display-lg mt-1">
-                    Core Protocol Mechanics
-                  </h2>
-                </div>
-                <p className="hidden sm:block font-body text-body-md text-[#6E645A] dark:text-[#9CA3B8] max-w-md">
-                  Every session resolves from raw telemetry into three immutable accountability pillars.
+        {/* 2. Core Principles — Clean Editorial Layout */}
+        <section className="py-20 sm:py-28 px-gutter-md lg:px-gutter-xl border-t border-black/10 dark:border-white/10">
+          <div className="max-w-6xl mx-auto flex flex-col gap-14">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+              <div className="max-w-xl">
+                <p className="font-mono text-mono-sm text-[#9A4306] dark:text-[#E5C17B] tracking-widest uppercase">
+                  How It Works
                 </p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md lg:gap-gutter-lg items-stretch">
-                {MATRIX_PILLARS.map((pillar, idx) => (
-                  <motion.article
-                    key={pillar.code}
-                    initial={{ opacity: 0, y: 18 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.2 }}
-                    transition={{ duration: 0.5, delay: idx * 0.08, ease: [0.16, 1, 0.3, 1] }}
-                    className="rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#11131C] p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-xs sm:gap-gutter-md"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-mono-sm text-[#9A4306] dark:text-[#E5C17B]">
-                        <span className="sm:hidden">{pillar.code.split(' ')[0]}</span>
-                        <span className="hidden sm:inline">{pillar.code}</span>
-                      </span>
-                      <span
-                        className="w-8 h-8 sm:w-auto sm:h-auto rounded-lg sm:rounded-none bg-[#F3EFE7] sm:bg-transparent dark:bg-[#171A26] sm:dark:bg-transparent flex items-center justify-center text-[#9A4306] dark:text-[#E5C17B]"
-                        aria-hidden="true"
-                      >
-                        <SketchIcon name={pillar.icon} className="text-title-md" />
-                      </span>
-                    </div>
-                    <h3 className="font-headline text-headline-md">{pillar.title}</h3>
-                    <p className="hidden sm:block font-body text-body-md text-[#6E645A] dark:text-[#9CA3B8]">
-                      {pillar.desktopDesc}
-                    </p>
-                    <p className="sm:hidden font-body text-body-sm text-[#6E645A] dark:text-[#9CA3B8]">
-                      {pillar.mobileDesc}
-                    </p>
-                    <ScrambleText
-                      text={pillar.scrambleFinal}
-                      className="mt-auto pt-gutter-sm border-t border-black/10 dark:border-[#E5C17B]/20 font-mono text-mono-sm text-[#6E645A] dark:text-[#9CA3B8]"
-                    />
-                  </motion.article>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 4. Section III — Staggered Block / Tile Grid Section */}
-        <section
-          id="grid-assembly"
-          className="py-gutter-xl sm:py-section px-gutter-md lg:px-gutter-xl border-t border-black/15 dark:border-[#E5C17B]/20 scroll-mt-16"
-        >
-          <div className="max-w-7xl mx-auto flex flex-col gap-gutter-md sm:gap-gutter-xl">
-            <div className="flex flex-wrap items-end justify-between gap-gutter-md">
-              <div>
-                <span className="font-mono text-mono-sm text-[#9A4306] dark:text-[#E5C17B] uppercase tracking-widest">
-                  III · GRID ASSEMBLY
-                </span>
-                <h2 className="font-display text-display-lg-mobile sm:text-display-lg mt-1">
-                  Staggered Architecture Assembly
+                <h2 className="font-display text-display-lg-mobile sm:text-display-lg mt-2 text-balance">
+                  Built for measured focus and real follow-through.
                 </h2>
               </div>
-              <p className="hidden sm:block font-body text-body-md text-[#6E645A] dark:text-[#9CA3B8] max-w-md">
-                Four modular Arena systems snap into alignment row-by-row from blueprint creation to cryptographic proof audit.
+              <p className="font-body text-body-md text-[#6E645A] dark:text-[#9CA3B8] max-w-md leading-relaxed">
+                Every session pairs clear time expectations with real verification, separating solo financial stakes from competitive Elo ladders.
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-gutter-sm sm:gap-gutter-lg items-stretch">
-              {GRID_MODULES.map((mod, idx) => (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-12 pt-4 border-t border-black/10 dark:border-white/10">
+              {CORE_PILLARS.map((pillar, idx) => (
                 <motion.article
-                  key={mod.code}
-                  initial={{ opacity: 0, y: 18, scale: 0.97 }}
-                  whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                  viewport={{ once: true, amount: 0.2 }}
-                  transition={{ duration: 0.45, delay: idx * 0.08, ease: [0.23, 1, 0.32, 1] }}
-                  className="rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#11131C] p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-xs sm:gap-gutter-sm hover:-translate-y-1 hover:border-[#B45309] dark:hover:border-[#E5C17B] transition-all duration-200"
+                  key={pillar.num}
+                  initial={{ opacity: 0, y: 14 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.25 }}
+                  transition={{ duration: 0.45, delay: idx * 0.08, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex flex-col gap-3 pt-2"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="hidden sm:inline-block px-gutter-sm py-1 rounded-full bg-[#F3EFE7] dark:bg-[#171A26] border border-black/15 dark:border-[#E5C17B]/20 font-mono text-mono-sm text-[#9A4306] dark:text-[#E5C17B]">
-                      {mod.code}
-                    </span>
-                    <span className="sm:hidden font-mono text-mono-sm text-[#9A4306] dark:text-[#E5C17B]">
-                      {mod.num}
-                    </span>
-                    <span
-                      className="w-9 h-9 sm:w-auto sm:h-auto rounded-lg sm:rounded-none bg-[#F3EFE7] sm:bg-transparent dark:bg-[#171A26] sm:dark:bg-transparent border border-black/10 sm:border-0 dark:border-[#E5C17B]/20 flex items-center justify-center text-[#9A4306] dark:text-[#E5C17B] sm:text-[#6E645A] sm:dark:text-[#9CA3B8]"
-                      aria-hidden="true"
-                    >
-                      <SketchIcon name={mod.icon} className="text-title-md" />
-                    </span>
-                  </div>
-                  <h3 className="font-title text-title-sm sm:font-headline sm:text-headline-md">
-                    {mod.title}
+                  <span className="font-mono text-mono-sm text-[#9A4306] dark:text-[#E5C17B] tabular-nums">
+                    {pillar.num}
+                  </span>
+                  <h3 className="font-headline text-headline-md leading-snug">
+                    {pillar.title}
                   </h3>
-                  <p className="hidden sm:block font-body text-body-md text-[#6E645A] dark:text-[#9CA3B8]">
-                    {mod.desktopDesc}
-                  </p>
-                  <p className="sm:hidden font-body text-body-sm text-[#6E645A] dark:text-[#9CA3B8]">
-                    {mod.mobileDesc}
+                  <p className="font-body text-body-md text-[#6E645A] dark:text-[#9CA3B8] leading-relaxed">
+                    {pillar.desc}
                   </p>
                 </motion.article>
               ))}
             </div>
-          </div>
-        </section>
 
-        {/* 5. Section IV — Interactive Stage & Live "Atelier" Configurator */}
-        <section
-          id="configurator"
-          className="py-gutter-xl sm:py-section px-gutter-md lg:px-gutter-xl border-t border-black/15 dark:border-[#E5C17B]/20 scroll-mt-16"
-        >
-          <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg lg:gap-gutter-xl items-center">
-            {/* Controls Column */}
-            <div className="lg:col-span-5 flex flex-col gap-gutter-md sm:gap-gutter-lg order-2 lg:order-1">
-              <div className="hidden lg:block">
-                <span className="font-mono text-mono-sm text-[#9A4306] dark:text-[#E5C17B] uppercase tracking-widest">
-                  IV · ATELIER CONFIGURATOR
-                </span>
-                <h2 className="font-display text-display-lg mt-1">Live Finish &amp; Stage Control</h2>
-                <p className="font-body text-body-md text-[#6E645A] dark:text-[#9CA3B8] mt-gutter-xs">
-                  Scrub the stage angle or switch surface and accent finishes to preview your Arena instrument in real time.
-                </p>
-              </div>
-
-              {/* Angle Scrub Control */}
-              <div className="rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#11131C] p-gutter-md flex flex-col gap-gutter-sm">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="angle-scrub" className="font-label text-label-md">
-                    Stage Perspective Angle
-                  </label>
-                  <div className="flex items-center gap-gutter-sm">
-                    <span className="font-mono text-mono-sm text-[#9A4306] dark:text-[#E5C17B] tabular-nums">
-                      {angleDeg}°
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleResetAtelier}
-                      aria-label="Reset stage configurator"
-                      title="Reset"
-                      className="w-8 h-8 sm:w-auto sm:h-auto sm:px-gutter-sm sm:py-0.5 rounded-full border border-black/15 dark:border-[#E5C17B]/20 inline-flex items-center justify-center gap-1 font-mono text-mono-sm hover:opacity-80 cursor-pointer"
-                    >
-                      <SketchIcon name="restart_alt" className="text-[16px]" />
-                      <span className="hidden sm:inline">Reset</span>
-                    </button>
-                  </div>
-                </div>
-                <input
-                  id="angle-scrub"
-                  type="range"
-                  min={-22}
-                  max={22}
-                  value={angleDeg}
-                  onChange={(e) => setAngleDeg(Number(e.target.value))}
-                  className="w-full accent-[#B45309] dark:accent-[#E5C17B] cursor-pointer"
-                />
-              </div>
-
-              {/* Surface Swatches */}
-              <div className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-sm sm:text-label-md text-[#6E645A] dark:text-[#9CA3B8]">
-                  Surface Finish
-                </span>
-                <div className="flex flex-wrap gap-gutter-xs sm:gap-gutter-sm">
-                  {(
-                    [
-                      { id: 'obsidian', label: 'Obsidian Dusk', icon: 'dark_mode', swatch: '#11131C' },
-                      { id: 'stone', label: 'Warm Stone', icon: 'light_mode', swatch: '#F3EFE7' },
-                      { id: 'rose', label: 'Rose Glass', icon: 'diamond', swatch: '#5E2430' },
-                    ] as const
-                  ).map((surf) => {
-                    const isActive = activeSurfaceKey === surf.id;
-                    return (
-                      <button
-                        key={surf.id}
-                        type="button"
-                        onClick={() => setSelectedSurface(surf.id)}
-                        aria-label={surf.label}
-                        title={surf.label}
-                        className={`h-10 sm:h-auto px-3.5 sm:px-gutter-md sm:py-gutter-xs rounded-full border bg-white dark:bg-[#11131C] inline-flex items-center justify-center gap-2 font-label text-label-sm sm:text-label-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                          isActive
-                            ? 'border-[#B45309] dark:border-[#E5C17B] text-[#9A4306] dark:text-[#E5C17B]'
-                            : 'border-black/15 dark:border-[#E5C17B]/20 hover:opacity-85'
-                        }`}
-                      >
-                        <span
-                          className="w-3.5 h-3.5 rounded-full border border-black/20 dark:border-white/25 shrink-0"
-                          style={{ backgroundColor: surf.swatch }}
-                          aria-hidden="true"
-                        />
-                        <SketchIcon name={surf.icon} className="text-[16px] sm:hidden" />
-                        <span className="hidden sm:inline">{surf.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Accent Swatches */}
-              <div className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-sm sm:text-label-md text-[#6E645A] dark:text-[#9CA3B8]">
-                  Accent Calibration
-                </span>
-                <div className="flex flex-wrap gap-gutter-xs sm:gap-gutter-sm">
-                  {ACCENT_OPTIONS.map((acc) => {
-                    const isActive = activeAccent === acc.id;
-                    return (
-                      <button
-                        key={acc.id}
-                        type="button"
-                        onClick={() => setSelectedAccent(acc.id)}
-                        aria-label={acc.label}
-                        title={acc.label}
-                        className={`h-10 sm:h-auto px-3.5 sm:px-gutter-md sm:py-gutter-xs rounded-full border bg-white dark:bg-[#11131C] inline-flex items-center justify-center gap-2 font-label text-label-sm sm:text-label-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                          isActive
-                            ? 'border-[#B45309] dark:border-[#E5C17B] text-[#9A4306] dark:text-[#E5C17B]'
-                            : 'border-black/15 dark:border-[#E5C17B]/20 hover:opacity-85'
-                        }`}
-                      >
-                        <span
-                          className="w-3.5 h-3.5 rounded-full shrink-0"
-                          style={{ backgroundColor: acc.id }}
-                          aria-hidden="true"
-                        />
-                        <SketchIcon name={acc.icon} className="text-[16px] sm:hidden" />
-                        <span className="hidden sm:inline">{acc.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            {/* Mobile Heading above card */}
-            <div className="lg:hidden order-1">
-              <span className="font-mono text-mono-sm text-[#9A4306] dark:text-[#E5C17B] uppercase tracking-widest">
-                IV · ATELIER
-              </span>
-              <h2 className="font-display text-display-lg-mobile mt-1">
-                Live Finish Configurator
-              </h2>
-            </div>
-
-            {/* Live Preview Card Stage */}
-            <div
-              className="lg:col-span-7 flex items-center justify-center order-1 lg:order-2"
-              style={{ perspective: '1100px' }}
-            >
-              <div
-                className="w-full rounded-xl border p-gutter-md sm:p-gutter-xl shadow-2xl flex flex-col gap-gutter-sm sm:gap-gutter-lg transition-all duration-200"
-                style={{
-                  backgroundColor: activeSurface.bg,
-                  borderColor: activeSurface.border,
-                  color: activeSurface.ink,
-                  transformStyle: 'preserve-3d',
-                  transform: `rotateY(${angleDeg}deg) rotateX(${Math.round(-angleDeg * 0.25)}deg)`,
-                }}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className="font-mono text-mono-sm uppercase tracking-widest"
-                    style={{ color: activeAccent }}
-                  >
-                    TRACK 1 · RANKED INSTRUMENT
+            {/* Hairline 2x2 Architecture Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px rounded-xl border border-black/10 dark:border-white/10 bg-black/10 dark:bg-white/10 overflow-hidden">
+              {SYSTEM_CAPABILITIES.map((item) => (
+                <div
+                  key={item.num}
+                  className="p-6 bg-[#FAF7F2] dark:bg-[#0D0F16] flex flex-col gap-2"
+                >
+                  <span className="font-mono text-mono-sm text-[#9A4306] dark:text-[#E5C17B] tabular-nums">
+                    {item.num}
                   </span>
-                  <span className="font-mono text-mono-sm opacity-75">LIVE PREVIEW</span>
-                </div>
-
-                <div className="flex items-center justify-between gap-gutter-md sm:gap-gutter-lg">
-                  <div>
-                    <h3 className="font-headline text-headline-md sm:text-headline-lg">
-                      Active Checkpoint
-                    </h3>
-                    <p className="font-body text-body-sm sm:text-body-md opacity-75 mt-1">
-                      EXIF + UTC Camera Proof Armed
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <span
-                      className="font-mono text-mono-md sm:text-mono-display tabular-nums"
-                      style={{ color: activeAccent }}
-                    >
-                      25:00
-                    </span>
-                    <span className="hidden sm:block font-mono text-mono-sm opacity-70">
-                      REMAINING
-                    </span>
-                  </div>
-                </div>
-
-                <div
-                  className="grid grid-cols-3 gap-gutter-sm sm:gap-gutter-md pt-gutter-sm sm:pt-gutter-md border-t"
-                  style={{ borderColor: activeSurface.divider }}
-                >
-                  <div>
-                    <SketchIcon
-                      name="person"
-                      className="sm:hidden text-[18px] opacity-75 mb-0.5 block"
-                      style={{ color: activeAccent }}
-                    />
-                    <span className="hidden sm:block font-mono text-mono-sm opacity-65">COMPETITOR</span>
-                    <span className="font-title text-label-sm sm:text-title-sm">
-                      Unassigned Seat
-                    </span>
-                  </div>
-                  <div>
-                    <SketchIcon
-                      name="verified_user"
-                      className="sm:hidden text-[18px] opacity-75 mb-0.5 block"
-                      style={{ color: activeAccent }}
-                    />
-                    <span className="hidden sm:block font-mono text-mono-sm opacity-65">HONOR GATE</span>
-                    <span className="font-title text-label-sm sm:text-title-sm">
-                      Verified Tier
-                    </span>
-                  </div>
-                  <div>
-                    <SketchIcon
-                      name="lock"
-                      className="sm:hidden text-[18px] opacity-75 mb-0.5 block"
-                      style={{ color: activeAccent }}
-                    />
-                    <span className="hidden sm:block font-mono text-mono-sm opacity-65">STAKE VAULT</span>
-                    <span className="font-title text-label-sm sm:text-title-sm">
-                      Escrow Ready
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 6. Section V — Editorial Specification Sheet & Final Entry CTA */}
-        <section
-          id="specs"
-          className="py-gutter-xl sm:py-section px-gutter-md lg:px-gutter-xl border-t border-black/15 dark:border-[#E5C17B]/20 scroll-mt-16"
-        >
-          <div className="max-w-7xl mx-auto flex flex-col gap-gutter-md sm:gap-gutter-xl">
-            <div>
-              <span className="font-mono text-mono-sm text-[#9A4306] dark:text-[#E5C17B] uppercase tracking-widest">
-                V · SYSTEM SPECIFICATIONS
-              </span>
-              <h2 className="font-display text-display-lg-mobile sm:text-display-lg mt-1">
-                Architectural Parameters
-              </h2>
-            </div>
-
-            {/* Mobile compact icon-led spec grid */}
-            <div className="sm:hidden grid grid-cols-3 gap-2">
-              {SYSTEM_SPEC_ITEMS.map((item) => (
-                <div
-                  key={item.tag}
-                  title={`${item.title}: ${item.desc}`}
-                  className="rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#11131C] p-3 flex flex-col items-center text-center gap-1.5"
-                >
-                  <SketchIcon
-                    name={item.icon}
-                    className="text-[20px] text-[#9A4306] dark:text-[#E5C17B]"
-                  />
-                  <span className="font-label text-label-sm leading-tight">{item.shortVal}</span>
-                </div>
-              ))}
-            </div>
-
-            {/* Desktop Tabular Specification Grid */}
-            <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-px rounded-xl border border-black/10 dark:border-white/10 bg-black/10 dark:bg-[#E5C17B]/15 overflow-hidden">
-              {SYSTEM_SPEC_ITEMS.map((item) => (
-                <div
-                  key={item.tag}
-                  className="p-gutter-lg bg-white dark:bg-[#11131C]"
-                >
-                  <span className="block font-mono text-mono-sm text-[#9A4306] dark:text-[#E5C17B] mb-1">
-                    {item.tag}
-                  </span>
-                  <h3 className="font-title text-title-md mb-1">{item.title}</h3>
-                  <p className="font-body text-body-sm text-[#6E645A] dark:text-[#9CA3B8]">
+                  <h3 className="font-title text-title-md">{item.title}</h3>
+                  <p className="font-body text-body-sm text-[#6E645A] dark:text-[#9CA3B8] leading-relaxed">
                     {item.desc}
                   </p>
                 </div>
               ))}
             </div>
+          </div>
+        </section>
 
-            {/* Final Entry CTA Banner */}
-            <div className="rounded-xl border border-black/15 dark:border-[#E5C17B]/20 bg-[#F3EFE7] dark:bg-[#171A26] p-gutter-lg sm:p-gutter-xl flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md sm:gap-gutter-lg text-center sm:text-left">
-              <div>
-                <h2 className="font-headline text-headline-md sm:font-display sm:text-display-lg">
-                  Ready to enter the Arena?
+        {/* 3. Interactive Instrument Stage & Closing Invitation */}
+        <section className="py-20 sm:py-28 px-gutter-md lg:px-gutter-xl border-t border-black/10 dark:border-white/10">
+          <div className="max-w-6xl mx-auto flex flex-col gap-20">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+              {/* Controls */}
+              <div className="lg:col-span-5 flex flex-col gap-6 order-2 lg:order-1">
+                <div>
+                  <p className="font-mono text-mono-sm text-[#9A4306] dark:text-[#E5C17B] tracking-widest uppercase">
+                    Interactive Preview
+                  </p>
+                  <h2 className="font-display text-display-lg-mobile sm:text-display-lg mt-2 text-balance">
+                    Crafted like a precision instrument.
+                  </h2>
+                  <p className="font-body text-body-md text-[#6E645A] dark:text-[#9CA3B8] mt-3 leading-relaxed">
+                    Adjust the perspective angle or test surface and accent combinations to preview your session card.
+                  </p>
+                </div>
+
+                {/* Angle Control */}
+                <div className="rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#11131C] p-5 flex flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="angle-scrub" className="font-label text-label-md">
+                      Perspective Angle
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono text-mono-sm text-[#9A4306] dark:text-[#E5C17B] tabular-nums">
+                        {angleDeg}°
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleResetAtelier}
+                        aria-label="Reset preview"
+                        className="h-7 px-3 rounded-md border border-black/10 dark:border-white/10 inline-flex items-center gap-1 font-label text-label-sm hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                      >
+                        <SketchIcon name="restart_alt" className="text-[14px]" />
+                        <span>Reset</span>
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    id="angle-scrub"
+                    type="range"
+                    min={-20}
+                    max={20}
+                    value={angleDeg}
+                    onChange={(e) => setAngleDeg(Number(e.target.value))}
+                    className="w-full accent-[#B45309] dark:accent-[#E5C17B] cursor-pointer"
+                  />
+                </div>
+
+                {/* Surface & Accent Selectors */}
+                <div className="flex flex-col gap-4">
+                  <div className="flex flex-col gap-2">
+                    <span className="font-label text-label-sm text-[#6E645A] dark:text-[#9CA3B8]">
+                      Surface Finish
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {SURFACE_OPTIONS.map((surf) => {
+                        const isActive = activeSurfaceKey === surf.id;
+                        return (
+                          <button
+                            key={surf.id}
+                            type="button"
+                            onClick={() => setSelectedSurface(surf.id)}
+                            className={`h-9 px-3.5 rounded-lg border bg-white dark:bg-[#11131C] inline-flex items-center gap-2 font-label text-label-sm transition-colors cursor-pointer whitespace-nowrap ${
+                              isActive
+                                ? 'border-[#B45309] dark:border-[#E5C17B] text-[#9A4306] dark:text-[#E5C17B]'
+                                : 'border-black/10 dark:border-white/10 hover:border-black/25 dark:hover:border-white/25'
+                            }`}
+                          >
+                            <span
+                              className="w-3 h-3 rounded-full border border-black/15 dark:border-white/20 shrink-0"
+                              style={{ backgroundColor: surf.swatch }}
+                              aria-hidden="true"
+                            />
+                            <span>{surf.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <span className="font-label text-label-sm text-[#6E645A] dark:text-[#9CA3B8]">
+                      Accent Tone
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {ACCENT_OPTIONS.map((acc) => {
+                        const isActive = activeAccent === acc.id;
+                        return (
+                          <button
+                            key={acc.id}
+                            type="button"
+                            onClick={() => setSelectedAccent(acc.id)}
+                            className={`h-9 px-3.5 rounded-lg border bg-white dark:bg-[#11131C] inline-flex items-center gap-2 font-label text-label-sm transition-colors cursor-pointer whitespace-nowrap ${
+                              isActive
+                                ? 'border-[#B45309] dark:border-[#E5C17B] text-[#9A4306] dark:text-[#E5C17B]'
+                                : 'border-black/10 dark:border-white/10 hover:border-black/25 dark:hover:border-white/25'
+                            }`}
+                          >
+                            <span
+                              className="w-3 h-3 rounded-full shrink-0"
+                              style={{ backgroundColor: acc.id }}
+                              aria-hidden="true"
+                            />
+                            <span>{acc.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 3D Preview Card */}
+              <div
+                className="lg:col-span-7 flex items-center justify-center order-1 lg:order-2"
+                style={{ perspective: '1100px' }}
+              >
+                <div
+                  className="w-full rounded-xl border p-6 sm:p-10 shadow-xl flex flex-col gap-6 sm:gap-8 transition-all duration-200"
+                  style={{
+                    backgroundColor: activeSurface.bg,
+                    borderColor: activeSurface.border,
+                    color: activeSurface.ink,
+                    transformStyle: 'preserve-3d',
+                    transform: `rotateY(${angleDeg}deg) rotateX(${Math.round(-angleDeg * 0.25)}deg)`,
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-4">
+                    <span
+                      className="font-mono text-mono-sm uppercase tracking-wider"
+                      style={{ color: activeAccent }}
+                    >
+                      Ranked Session
+                    </span>
+                    <span className="font-mono text-mono-sm" style={{ color: activeSurface.muted }}>
+                      Baseline 25m
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-6">
+                    <div>
+                      <h3 className="font-headline text-headline-md sm:text-headline-lg">
+                        Deep Focus Sprint
+                      </h3>
+                      <p className="font-body text-body-sm sm:text-body-md mt-1" style={{ color: activeSurface.muted }}>
+                        Photo, video, or document proof enabled
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span
+                        className="font-mono text-mono-display-mobile sm:text-mono-display tabular-nums"
+                        style={{ color: activeAccent }}
+                      >
+                        25:00
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    className="grid grid-cols-3 gap-4 pt-5 border-t"
+                    style={{ borderColor: activeSurface.divider }}
+                  >
+                    <div>
+                      <span className="block font-mono text-mono-sm" style={{ color: activeSurface.muted }}>
+                        Difficulty
+                      </span>
+                      <span className="font-title text-title-sm mt-0.5 block">
+                        Hard
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block font-mono text-mono-sm" style={{ color: activeSurface.muted }}>
+                        Standing
+                      </span>
+                      <span className="font-title text-title-sm mt-0.5 block">
+                        100 Honor
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block font-mono text-mono-sm" style={{ color: activeSurface.muted }}>
+                        Reward
+                      </span>
+                      <span className="font-title text-title-sm mt-0.5 block">
+                        +28 Elo
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Clean Closing CTA */}
+            <div className="rounded-xl border border-black/10 dark:border-white/10 bg-[#F3EFE7] dark:bg-[#11131C] p-8 sm:p-12 flex flex-col sm:flex-row sm:items-center justify-between gap-6 text-center sm:text-left">
+              <div className="max-w-xl">
+                <h2 className="font-headline text-headline-md sm:text-headline-lg text-balance">
+                  Ready to start your first run?
                 </h2>
-                <p className="hidden sm:block font-body text-body-md text-[#6E645A] dark:text-[#9CA3B8] mt-1">
-                  Initialize your competitor profile, configure your first blueprint, and lock your opening run.
+                <p className="font-body text-body-md text-[#6E645A] dark:text-[#9CA3B8] mt-2">
+                  Create your profile, pick a topic or room, and put your focus on the clock.
                 </p>
               </div>
-              <div className="flex items-center justify-center gap-gutter-sm sm:gap-gutter-md w-full sm:w-auto shrink-0">
+              <div className="flex flex-wrap items-center justify-center gap-3 shrink-0">
                 <button
                   type="button"
                   onClick={() => onNavigate('/register')}
-                  aria-label="Create Account"
-                  title="Create Account"
-                  className="w-12 h-12 sm:w-auto sm:h-auto sm:px-gutter-xl sm:py-3.5 rounded-full bg-[#1C1917] text-[#FAF7F2] dark:bg-[#E5C17B] dark:text-[#090A0F] inline-flex items-center justify-center gap-2 font-label text-label-md sm:text-label-lg hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
+                  className="h-11 px-6 rounded-full bg-[#1C1917] text-[#FAF7F2] dark:bg-[#E5C17B] dark:text-[#090A0F] inline-flex items-center justify-center gap-2 font-label text-label-md hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
                 >
-                  <SketchIcon name="person_add" className="text-[22px] sm:text-[18px]" />
-                  <span className="hidden sm:inline">Create Account</span>
+                  <span>Create Account</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('/login')}
-                  aria-label="Sign In"
-                  title="Sign In"
-                  className="w-12 h-12 sm:w-auto sm:h-auto sm:px-gutter-xl sm:py-3.5 rounded-full border border-black/15 dark:border-[#E5C17B]/20 bg-white dark:bg-[#11131C] inline-flex items-center justify-center gap-2 font-label text-label-md sm:text-label-lg hover:opacity-85 transition-opacity cursor-pointer whitespace-nowrap"
+                  className="h-11 px-6 rounded-full border border-black/15 dark:border-white/15 bg-white dark:bg-[#171A26] inline-flex items-center justify-center font-label text-label-md hover:opacity-85 transition-opacity cursor-pointer whitespace-nowrap"
                 >
-                  <SketchIcon name="login" className="text-[22px] sm:text-[18px]" />
-                  <span className="hidden sm:inline">Sign In</span>
+                  <span>Sign In</span>
                 </button>
               </div>
             </div>
           </div>
         </section>
       </main>
+
+      <footer className="px-gutter-md lg:px-gutter-xl py-8 border-t border-black/10 dark:border-white/10">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-body-sm text-[#6E645A] dark:text-[#9CA3B8]">
+          <span className="font-headline text-title-sm text-[#1C1917] dark:text-[#F4F1EA]">
+            Gambit
+          </span>
+          <span className="font-mono text-mono-sm">
+            Competitive Accountability
+          </span>
+        </div>
+      </footer>
     </div>
   );
 };

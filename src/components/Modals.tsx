@@ -1,12 +1,28 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { formatCurrency, getCurrencyMeta } from '../lib/currency';
 import {
   calculateDifficultyAndElo,
+  classifyVerificationTrack,
+  computeTopicBaseline,
   formatDurationShort,
   generateForfeitGuidance,
+  getVerificationMcqsForCategory,
   TOPIC_CATEGORIES,
 } from '../lib/difficulty';
-import { formatFileSize, isSafeMediaUrl, uploadProofMediaFile } from '../lib/gambitSupabase';
-import { DifficultyTier, MatchMode, ProofMediaType, ThemeMode } from '../types';
+import {
+  fetchTopicBaselineFromDb,
+  formatFileSize,
+  isSafeMediaUrl,
+  uploadProofMediaFile,
+} from '../lib/gambitSupabase';
+import {
+  CurrencyCode,
+  DifficultyTier,
+  MatchMode,
+  ProofMediaType,
+  RunRecord,
+  ThemeMode,
+} from '../types';
 import ElasticSlider from './reactbits/ElasticSlider';
 import { SketchIcon } from './SketchIcon';
 
@@ -14,6 +30,8 @@ interface NewChallengeModalProps {
   open: boolean;
   theme: ThemeMode;
   walletBalance: number;
+  currency?: CurrencyCode;
+  historicalRuns?: RunRecord[];
   onClose: () => void;
   onCreate: (data: {
     title: string;
@@ -30,19 +48,60 @@ export const NewChallengeModal: React.FC<NewChallengeModalProps> = ({
   open,
   theme,
   walletBalance,
+  currency,
+  historicalRuns = [],
   onClose,
   onCreate,
 }) => {
+  const currencyMeta = useMemo(() => getCurrencyMeta(currency), [currency]);
   const [matchMode, setMatchMode] = useState<MatchMode>('personal');
   const [title, setTitle] = useState('Focused Systems Build');
   const [category, setCategory] = useState('TECH & ENGINEERING');
   const [durationMinutes, setDurationMinutes] = useState(45);
-  const [stakeAmount, setStakeAmount] = useState(100);
+  const [stakeAmount, setStakeAmount] = useState(() => currencyMeta.defaultStake);
   const [saveAsBlueprint, setSaveAsBlueprint] = useState(true);
+  const [communityBaseline, setCommunityBaseline] = useState<{
+    communityCount: number;
+    communityAvgSeconds: number | null;
+  }>({ communityCount: 0, communityAvgSeconds: null });
+
+  useEffect(() => {
+    setStakeAmount((prev) => (prev === 0 ? 0 : Math.min(prev, Math.max(currencyMeta.maxDefaultCap, walletBalance))));
+  }, [currencyMeta.maxDefaultCap, walletBalance]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void fetchTopicBaselineFromDb(category).then((res) => {
+        if (active) setCommunityBaseline(res);
+      });
+    }, 180);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [category, open]);
 
   const dynamicCalc = useMemo(
     () => calculateDifficultyAndElo(category, durationMinutes),
     [category, durationMinutes]
+  );
+
+  const baselineStats = useMemo(
+    () =>
+      computeTopicBaseline({
+        category,
+        communityCount: communityBaseline.communityCount,
+        communityAvgSeconds: communityBaseline.communityAvgSeconds,
+        localRuns: historicalRuns,
+      }),
+    [
+      category,
+      communityBaseline.communityAvgSeconds,
+      communityBaseline.communityCount,
+      historicalRuns,
+    ]
   );
 
   if (!open) return null;
@@ -50,7 +109,10 @@ export const NewChallengeModal: React.FC<NewChallengeModalProps> = ({
   const accentColor = theme === 'dark' ? '#FFB77D' : '#8D4B00';
   const trackColor = theme === 'dark' ? '#353532' : '#E5DDD0';
   const thumbColor = theme === 'dark' ? '#FAF7F2' : '#1C1917';
-  const maxStake = Math.max(500, Math.floor(walletBalance / 50) * 50);
+  const maxStake = Math.max(
+    currencyMeta.maxDefaultCap,
+    Math.floor(Math.max(walletBalance, stakeAmount) / currencyMeta.step) * currencyMeta.step
+  );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,7 +121,7 @@ export const NewChallengeModal: React.FC<NewChallengeModalProps> = ({
       title: title.trim(),
       category: category.trim().toUpperCase() || 'DEEP WORK',
       durationMinutes,
-      stakeAmount: matchMode === 'personal' ? stakeAmount : 0,
+      stakeAmount: matchMode === 'personal' ? Math.max(0, Math.round(stakeAmount)) : 0,
       difficulty: dynamicCalc.difficulty,
       matchMode,
       saveAsBlueprint,
@@ -112,7 +174,9 @@ export const NewChallengeModal: React.FC<NewChallengeModalProps> = ({
                 }`}
               >
                 <span className="font-semibold">Personal Match</span>
-                <span className="text-[11px] opacity-85">Wallet stake (₹) • Unranked</span>
+                <span className="text-[11px] opacity-85">
+                  Wallet stake ({currencyMeta.symbol}) • Unranked
+                </span>
               </button>
               <button
                 type="button"
@@ -154,13 +218,13 @@ export const NewChallengeModal: React.FC<NewChallengeModalProps> = ({
                 className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
               />
             </label>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {TOPIC_CATEGORIES.slice(0, 6).map((t) => (
                 <button
                   key={t.label}
                   type="button"
                   onClick={() => setCategory(t.label)}
-                  className={`px-2.5 py-1 rounded-full font-mono text-[10px] border transition-colors cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-full font-mono text-[10px] border transition-colors cursor-pointer ${
                     category.trim().toUpperCase() === t.label
                       ? 'border-burnished-amber bg-burnished-amber/15 text-burnished-amber'
                       : 'border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant'
@@ -206,27 +270,41 @@ export const NewChallengeModal: React.FC<NewChallengeModalProps> = ({
               />
             </div>
 
-            {matchMode === 'personal' ? (
-              <div className="flex flex-col gap-1 pt-1">
-                <div className="flex items-center justify-between">
+            {matchMode === 'personal' && (
+              <div className="flex flex-col gap-2 pt-1">
+                <div className="flex items-center justify-between gap-2">
                   <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                    Personal Vault Stake
+                    Self-Stake Amount ({currencyMeta.code})
                   </span>
-                  <span className="font-mono text-mono-md text-burnished-amber tabular-nums">
-                    ₹{stakeAmount}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      {currencyMeta.symbol}
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={Math.max(maxStake, 1000000)}
+                      step={currencyMeta.step}
+                      value={stakeAmount}
+                      onChange={(e) =>
+                        setStakeAmount(Math.max(0, Math.round(Number(e.target.value) || 0)))
+                      }
+                      aria-label="Custom personal stake amount"
+                      className="w-24 h-8 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-2 font-mono text-mono-sm text-right text-burnished-amber tabular-nums focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+                    />
+                  </div>
                 </div>
                 <ElasticSlider
-                  value={stakeAmount}
+                  value={Math.min(maxStake, stakeAmount)}
                   startingValue={0}
                   maxValue={maxStake}
                   isStepped={true}
-                  stepSize={50}
+                  stepSize={currencyMeta.step}
                   onChange={setStakeAmount}
                   leftIcon={null}
                   rightIcon={null}
                   valuePosition="bubble"
-                  formatValue={(v) => `₹${v}`}
+                  formatValue={(v) => formatCurrency(v, currencyMeta.code)}
                   thumb={true}
                   thickness={6}
                   activeThickness={10}
@@ -235,25 +313,36 @@ export const NewChallengeModal: React.FC<NewChallengeModalProps> = ({
                   trackColor={trackColor}
                   rangeColor={accentColor}
                   thumbColor={thumbColor}
-                  ariaLabel="Personal stake in rupees"
+                  ariaLabel={`Personal stake in ${currencyMeta.code}`}
                   className="w-full"
                 />
-              </div>
-            ) : (
-              <div className="rounded-lg bg-burnished-amber/10 border border-burnished-amber/30 px-3 py-2 flex flex-col gap-0.5">
-                <div className="flex items-center justify-between font-mono text-mono-sm">
-                  <span className="text-burnished-amber font-semibold">
-                    Calculated Difficulty: {dynamicCalc.difficulty}
+                {stakeAmount > walletBalance && (
+                  <span className="font-mono text-[11px] text-burnished-amber">
+                    Vault balance is {formatCurrency(walletBalance, currencyMeta.code)} — deposit funds in Audit before locking this stake.
                   </span>
-                  <span className="text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                    +{dynamicCalc.eloReward} / -{dynamicCalc.eloPenalty} ELO
-                  </span>
-                </div>
-                <span className="font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {dynamicCalc.rationale} • Monetary stakes disabled in Online Ranked mode.
-                </span>
+                )}
               </div>
             )}
+
+            <div className="rounded-lg bg-burnished-amber/10 border border-burnished-amber/30 px-4 py-3 flex flex-col gap-1.5">
+              <div className="flex items-center justify-between font-mono text-mono-sm">
+                <span className="text-burnished-amber font-semibold">
+                  Auto Difficulty: {dynamicCalc.difficulty}
+                </span>
+                <span className="text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                  {matchMode === 'online'
+                    ? `+${dynamicCalc.eloReward} / -${dynamicCalc.eloPenalty} ELO`
+                    : `Baseline ${formatDurationShort(baselineStats.blendedBaselineSeconds)}`}
+                </span>
+              </div>
+              <span className="font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Topic Baseline: {formatDurationShort(baselineStats.blendedBaselineSeconds)} •{' '}
+                {baselineStats.sourceLabel}
+                {matchMode === 'online'
+                  ? ' • Monetary stakes disabled in Online Ranked mode.'
+                  : ' • Finishing much faster than baseline prompts speedrun proof verification.'}
+              </span>
+            </div>
           </div>
 
           <label className="inline-flex items-center gap-2 cursor-pointer select-none">
@@ -777,7 +866,7 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
 
             {/* Live Preview when proof media/file is attached */}
             {mediaUrl && isSafeMediaUrl(mediaUrl) ? (
-              <div className="rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-high p-3 flex flex-col gap-2.5">
+              <div className="rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-high p-3.5 flex flex-col gap-3">
                 {mediaType === 'image' && (
                   <img
                     src={mediaUrl}
@@ -794,7 +883,7 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
                   />
                 )}
                 {mediaType === 'file' && (
-                  <div className="rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container p-3 flex items-center gap-3">
+                  <div className="rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container p-3.5 flex items-center gap-3">
                     <div className="w-10 h-10 rounded-lg bg-burnished-amber/15 text-burnished-amber flex items-center justify-center shrink-0">
                       <SketchIcon name="description" className="text-[22px]" />
                     </div>
@@ -810,7 +899,7 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60">
                   <div className="min-w-0 font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
                     {fileName || 'Attached proof'} • {formatFileSize(fileSize)} •{' '}
                     {capturedUtc || utcClock}
@@ -819,7 +908,7 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
                     <button
                       type="button"
                       onClick={() => clearAttachedProof(true)}
-                      className="px-3 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface dark:text-dark-on-surface hover:border-burnished-amber cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface dark:text-dark-on-surface hover:border-burnished-amber cursor-pointer"
                     >
                       Retake / Replace
                     </button>
@@ -1137,7 +1226,7 @@ export const ForfeitModal: React.FC<ForfeitModalProps> = ({
         </div>
 
         {/* Grounded Encouraging Message */}
-        <div className="rounded-lg bg-success/10 border border-success/30 px-gutter-md py-gutter-sm">
+        <div className="rounded-lg bg-success/10 border border-success/30 px-4 py-3">
           <p className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
             {guidance.encouragement}
           </p>
@@ -1154,7 +1243,7 @@ export const ForfeitModal: React.FC<ForfeitModalProps> = ({
                   key={chip}
                   type="button"
                   onClick={() => setReason(chip)}
-                  className={`px-2.5 py-1 rounded-full font-label text-[11px] border transition-colors cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-full font-label text-[11px] border transition-colors cursor-pointer ${
                     reason === chip
                       ? 'border-terracotta bg-terracotta/15 text-terracotta'
                       : 'border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant'
@@ -1201,6 +1290,397 @@ export const ForfeitModal: React.FC<ForfeitModalProps> = ({
               <SketchIcon name="flag" className="text-[16px]" />
               <span>Save Forfeit &amp; Reminder</span>
             </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+export interface FastCompletionVerificationPayload {
+  verificationProvided: boolean;
+  verificationPassed: boolean;
+  notes: string;
+  repoUrl?: string;
+  quizScorePercent: number;
+  proofMediaUrl?: string;
+  proofMediaType?: ProofMediaType;
+  proofFileName?: string;
+  proofMimeType?: string;
+  proofFileSize?: number;
+}
+
+interface FastCompletionVerifyModalProps {
+  open: boolean;
+  userId: string;
+  challengeTitle: string;
+  category: string;
+  actualSeconds: number;
+  targetSeconds: number;
+  baselineSeconds: number;
+  baselineSourceLabel: string;
+  hasExistingProof: boolean;
+  onClose: () => void;
+  onComplete: (payload: FastCompletionVerificationPayload) => void;
+}
+
+export const FastCompletionVerifyModal: React.FC<FastCompletionVerifyModalProps> = ({
+  open,
+  userId,
+  challengeTitle,
+  category,
+  actualSeconds,
+  targetSeconds,
+  baselineSeconds,
+  baselineSourceLabel,
+  hasExistingProof,
+  onClose,
+  onComplete,
+}) => {
+  const track = useMemo(() => classifyVerificationTrack(category), [category]);
+  const mcqs = useMemo(() => getVerificationMcqsForCategory(category), [category]);
+
+  const [notes, setNotes] = useState('');
+  const [repoUrl, setRepoUrl] = useState('');
+  const [testsPassed, setTestsPassed] = useState(false);
+  const [buildClean, setBuildClean] = useState(false);
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
+  const [proofMediaUrl, setProofMediaUrl] = useState<string | undefined>(undefined);
+  const [proofMediaType, setProofMediaType] = useState<ProofMediaType | undefined>(undefined);
+  const [proofFileName, setProofFileName] = useState<string | undefined>(undefined);
+  const [proofMimeType, setProofMimeType] = useState<string | undefined>(undefined);
+  const [proofFileSize, setProofFileSize] = useState<number | undefined>(undefined);
+  const [uploading, setUploading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const proofInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setNotes('');
+    setRepoUrl('');
+    setTestsPassed(false);
+    setBuildClean(false);
+    setSelectedAnswers({});
+    setProofMediaUrl(undefined);
+    setProofMediaType(undefined);
+    setProofFileName(undefined);
+    setProofMimeType(undefined);
+    setProofFileSize(undefined);
+    setErrorMsg(null);
+  }, [category, challengeTitle, open]);
+
+  if (!open) return null;
+
+  const trackLabel =
+    track === 'software'
+      ? 'Software / Engineering Verification'
+      : track === 'studies'
+        ? 'Studies / Academic MCQ Check'
+        : 'Deliverable & Speedrun Audit';
+
+  const answeredCount = mcqs.filter((q) => typeof selectedAnswers[q.id] === 'number').length;
+  const correctCount = mcqs.filter((q) => selectedAnswers[q.id] === q.correctIndex).length;
+  const liveScorePercent = mcqs.length > 0 ? Math.round((correctCount / mcqs.length) * 100) : 100;
+
+  const handleUploadProof = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setErrorMsg(null);
+    setUploading(true);
+    const uploaded = await uploadProofMediaFile(userId, file);
+    setUploading(false);
+    if (!uploaded) {
+      setErrorMsg('Could not attach this proof file. Please try a photo, video, or PDF.');
+      return;
+    }
+    setProofMediaUrl(uploaded.url);
+    setProofMediaType(uploaded.mediaType);
+    setProofFileName(uploaded.fileName);
+    setProofMimeType(uploaded.mimeType);
+    setProofFileSize(uploaded.fileSize);
+  };
+
+  const handleVerifySubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedNotes = notes.trim();
+    if (trimmedNotes.length < 12) {
+      setErrorMsg('Please write at least 12 characters summarizing what you completed and how.');
+      return;
+    }
+    if (answeredCount < mcqs.length) {
+      setErrorMsg('Please answer all verification check questions before submitting.');
+      return;
+    }
+
+    const trimmedRepo = repoUrl.trim();
+    if (trimmedRepo && !/^https?:\/\//i.test(trimmedRepo)) {
+      setErrorMsg('Repository / PR URL must start with https:// or http://.');
+      return;
+    }
+
+    const hasEvidenceForSoftware =
+      Boolean(trimmedRepo) ||
+      Boolean(proofMediaUrl) ||
+      hasExistingProof ||
+      (testsPassed && buildClean);
+
+    if (track === 'software' && !hasEvidenceForSoftware) {
+      setErrorMsg(
+        'Provide a GitHub repo/commit URL, attach proof, or confirm both build & test checks passed.'
+      );
+      return;
+    }
+
+    const passed =
+      liveScorePercent >= 60 &&
+      trimmedNotes.length >= 12 &&
+      (track !== 'software' || hasEvidenceForSoftware);
+
+    const softwareChecklistNote =
+      track === 'software'
+        ? ` [Checks: build=${buildClean ? 'ok' : 'no'}, tests=${testsPassed ? 'ok' : 'no'}]`
+        : '';
+
+    onComplete({
+      verificationProvided: true,
+      verificationPassed: passed,
+      notes: `${trimmedNotes}${softwareChecklistNote}`,
+      repoUrl: trimmedRepo || undefined,
+      quizScorePercent: liveScorePercent,
+      proofMediaUrl,
+      proofMediaType,
+      proofFileName,
+      proofMimeType,
+      proofFileSize,
+    });
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-gutter-md bg-black/65 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="fast-verify-title"
+    >
+      <div
+        data-glass-surface="popover"
+        className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-burnished-amber/50 p-gutter-lg shadow-xl flex flex-col gap-gutter-md"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-col gap-1">
+            <span className="font-mono text-mono-sm text-burnished-amber tabular-nums">
+              Fast Finish Detected • {formatDurationShort(actualSeconds)} vs{' '}
+              {formatDurationShort(baselineSeconds)} topic baseline (target{' '}
+              {formatDurationShort(targetSeconds)})
+            </span>
+            <h2
+              id="fast-verify-title"
+              className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface"
+            >
+              Speedrun Verification • {challengeTitle}
+            </h2>
+            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {trackLabel} • {baselineSourceLabel}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Resume timer without completing"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer shrink-0"
+          >
+            <SketchIcon name="close" className="text-title-md" />
+          </button>
+        </div>
+
+        <form onSubmit={handleVerifySubmit} className="flex flex-col gap-gutter-md">
+          {errorMsg && (
+            <div
+              role="alert"
+              className="rounded-lg border border-terracotta/45 bg-terracotta/10 px-4 py-3 font-body text-body-sm text-terracotta"
+            >
+              {errorMsg}
+            </div>
+          )}
+
+          {/* Category-Specific Deliverable Inputs */}
+          {track === 'software' && (
+            <div className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-3">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+                  GitHub Repo, Commit, or PR URL
+                </span>
+                <input
+                  type="url"
+                  value={repoUrl}
+                  onChange={(e) => setRepoUrl(e.target.value)}
+                  placeholder="https://github.com/org/repo/commit/..."
+                  className="h-10 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-3 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+                />
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <label className="flex items-center gap-2.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={buildClean}
+                    onChange={(e) => setBuildClean(e.target.checked)}
+                    className="w-4 h-4 accent-burnished-amber"
+                  />
+                  <span className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                    Clean compile / typecheck verified
+                  </span>
+                </label>
+                <label className="flex items-center gap-2.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={testsPassed}
+                    onChange={(e) => setTestsPassed(e.target.checked)}
+                    className="w-4 h-4 accent-burnished-amber"
+                  />
+                  <span className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                    Edge cases &amp; tests exercised
+                  </span>
+                </label>
+              </div>
+            </div>
+          )}
+
+          {/* Notes / Practice Summary */}
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+              {track === 'software'
+                ? 'Implementation Timeline & Artifact Notes'
+                : track === 'studies'
+                  ? 'Study Notes & Active Recall Summary'
+                  : 'Completion Timeline & Deliverable Notes'}
+            </span>
+            <textarea
+              rows={3}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder={
+                track === 'software'
+                  ? 'Summarize modules built, tests verified, and what enabled the fast finish...'
+                  : track === 'studies'
+                    ? 'Write key concepts recalled from memory, problems solved, and weak spots checked...'
+                    : 'Summarize concrete milestones completed and verifiable results...'
+              }
+              className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+            />
+          </label>
+
+          {/* Curated Category MCQ Check */}
+          <div className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+                {track === 'studies' ? 'Quick Study Mastery Check (MCQ)' : 'Quality Verification Check'}
+              </span>
+              <span className="font-mono text-mono-sm text-burnished-amber tabular-nums">
+                {answeredCount}/{mcqs.length} answered ({liveScorePercent}% match)
+              </span>
+            </div>
+
+            {mcqs.map((q, qIdx) => (
+              <div
+                key={q.id}
+                className="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-4 flex flex-col gap-2.5"
+              >
+                <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
+                  {qIdx + 1}. {q.prompt}
+                </p>
+                <div className="flex flex-col gap-2">
+                  {q.options.map((opt, optIdx) => {
+                    const checked = selectedAnswers[q.id] === optIdx;
+                    return (
+                      <label
+                        key={opt}
+                        className={`flex items-start gap-2.5 rounded-md border px-3.5 py-2.5 text-body-sm cursor-pointer transition-colors ${
+                          checked
+                            ? 'border-burnished-amber bg-burnished-amber/10 text-light-on-surface dark:text-dark-on-surface'
+                            : 'border-light-outline-variant/70 dark:border-dark-outline-variant/70 text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name={q.id}
+                          checked={checked}
+                          onChange={() =>
+                            setSelectedAnswers((prev) => ({ ...prev, [q.id]: optIdx }))
+                          }
+                          className="mt-0.5 accent-burnished-amber"
+                        />
+                        <span>{opt}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Optional Supporting Proof Upload */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant px-4 py-3">
+            <input
+              ref={proofInputRef}
+              type="file"
+              accept="image/*,video/*,.pdf,.txt,.md,.zip"
+              onChange={handleUploadProof}
+              className="hidden"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                {proofFileName
+                  ? `Attached: ${proofFileName} (${formatFileSize(proofFileSize ?? 0)})`
+                  : hasExistingProof
+                    ? 'Checkpoint proof already attached to this run.'
+                    : 'Attach optional screenshot, video, or proof document'}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => proofInputRef.current?.click()}
+              className="px-3 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-burnished-amber hover:border-burnished-amber cursor-pointer disabled:opacity-60"
+            >
+              {uploading ? 'Attaching...' : proofFileName ? 'Replace Proof' : 'Attach Proof'}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() =>
+                onComplete({
+                  verificationProvided: false,
+                  verificationPassed: false,
+                  notes: '',
+                  quizScorePercent: 0,
+                })
+              }
+              className="px-gutter-md py-2 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-terracotta font-label text-label-sm cursor-pointer"
+            >
+              Complete Without Proof (Lower Verdict)
+            </button>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-gutter-md py-2 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-sm cursor-pointer"
+              >
+                Resume Sprint
+              </button>
+              <button
+                type="submit"
+                disabled={uploading}
+                className="px-gutter-lg py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md inline-flex items-center gap-1.5 hover:opacity-95 cursor-pointer disabled:opacity-60"
+              >
+                <SketchIcon name="verified" className="text-[17px]" />
+                <span>Verify &amp; Complete Run</span>
+              </button>
+            </div>
           </div>
         </form>
       </div>

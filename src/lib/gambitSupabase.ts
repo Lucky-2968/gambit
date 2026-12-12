@@ -1,11 +1,14 @@
 import type { User } from '@supabase/supabase-js';
 import { deriveTierLabel, normalizeUsername } from '../data/initialData';
+import { detectDefaultCurrencyCode, normalizeCurrencyCode } from './currency';
+import { normalizeVerdictLabel } from './difficulty';
 import {
   ArenaRoom,
   AuditEntry,
   BlueprintItem,
   Challenge,
   ChessVerdict,
+  CurrencyCode,
   DifficultyTier,
   FriendshipRecord,
   MatchMode,
@@ -223,6 +226,7 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
     );
     const fallbackUsername = `${baseUsername.slice(0, 17)}_${authUser.id.replace(/-/g, '').slice(0, 6)}`;
 
+    const detectedCurrency = detectDefaultCurrencyCode();
     const basePayload = {
       id: authUser.id,
       username: baseUsername,
@@ -236,6 +240,7 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
       accuracy: 100,
       wallet_balance: 0,
       room_credits: 0,
+      preferred_currency: detectedCurrency,
     };
 
     let insertRes = await supabase
@@ -270,7 +275,7 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
           user_id: authUser.id,
           available_balance: 0,
           locked_stake: 0,
-          currency: 'INR',
+          currency: detectedCurrency,
         },
         { onConflict: 'user_id' }
       );
@@ -278,7 +283,7 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
 
   const { data: vault } = await supabase
     .from('savings_vault')
-    .select('available_balance, locked_stake')
+    .select('available_balance, locked_stake, currency')
     .eq('user_id', authUser.id)
     .maybeSingle();
 
@@ -288,6 +293,9 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
     profile?.wallet_balance ?? vault?.available_balance ?? 0
   );
   const resolvedRoomCredits = Number(profile?.room_credits ?? 0);
+  const resolvedCurrency = normalizeCurrencyCode(
+    profile?.preferred_currency || vault?.currency
+  );
 
   const account: UserAccount = {
     id: authUser.id,
@@ -300,6 +308,7 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
     username: profile?.username || normalizeUsername(authUser.email?.split('@')[0] || 'member'),
     email: authUser.email || '',
     bio: profile?.bio || '',
+    currency: resolvedCurrency,
     mode:
       authUser.app_metadata?.provider === 'google' ? 'google' : 'signed_in',
     level: resolvedLevel,
@@ -359,6 +368,7 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
         proofMimeType: latestActiveRun.proof_mime_type || undefined,
         proofFileSize: latestActiveRun.proof_file_size ? Number(latestActiveRun.proof_file_size) : undefined,
         proofTimestampUtc: latestActiveRun.timestamp_utc || undefined,
+        baselineSeconds: latestActiveRun.baseline_seconds ? Number(latestActiveRun.baseline_seconds) : undefined,
         roomId: latestActiveRun.room_id ?? null,
       }
     : null;
@@ -373,13 +383,18 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
       matchMode: r.match_mode === 'online' ? 'online' : 'personal',
       targetSeconds: Number(r.target_seconds ?? 1500),
       elapsedSeconds: Number(r.elapsed_seconds ?? 0),
+      baselineSeconds: Number(r.baseline_seconds ?? 0),
       checkpointsCount: Number(r.checkpoints_count ?? 0),
       status: r.status,
       eloDelta: Number(r.elo_delta ?? 0),
       honorDelta: Number(r.honor_delta ?? 0),
       amountDelta: Number(r.amount_delta ?? 0),
-      verdict: (r.verdict as ChessVerdict | '') || '',
+      verdict: normalizeVerdictLabel(r.verdict),
       verdictBreakdown: r.verdict_breakdown || '',
+      verificationNotes: r.verification_notes || '',
+      verificationRepoUrl: r.verification_repo_url || '',
+      verificationQuizScore: Number(r.verification_quiz_score ?? 0),
+      verificationPassed: Boolean(r.verification_passed),
       forfeitReason: r.forfeit_reason || '',
       forfeitAdvice: r.forfeit_advice || '',
       retryReminderActive: Boolean(r.retry_reminder_active),
@@ -408,7 +423,7 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
       honorDelta: Number(r.honor_delta ?? 0),
       txHash: r.tx_hash || `0x${String(r.id).replace(/-/g, '').slice(0, 4).toUpperCase()}...SYNC`,
       matchMode: r.match_mode === 'online' ? 'online' : 'personal',
-      verdict: (r.verdict as ChessVerdict | '') || '',
+      verdict: normalizeVerdictLabel(r.verdict),
       verdictBreakdown: r.verdict_breakdown || '',
       forfeitReason: r.forfeit_reason || '',
       forfeitAdvice: r.forfeit_advice || '',
@@ -475,6 +490,7 @@ export async function updateUserProfileInDb(
     displayName?: string;
     username?: string;
     bio?: string;
+    currency?: CurrencyCode;
     level?: number;
     exp?: number;
     elo?: number;
@@ -495,6 +511,7 @@ export async function updateUserProfileInDb(
   if (patch.displayName !== undefined) profileUpdate.display_name = patch.displayName;
   if (patch.username !== undefined) profileUpdate.username = patch.username;
   if (patch.bio !== undefined) profileUpdate.bio = patch.bio;
+  if (patch.currency !== undefined) profileUpdate.preferred_currency = patch.currency;
   if (patch.level !== undefined) profileUpdate.level = patch.level;
   if (patch.exp !== undefined) profileUpdate.exp = patch.exp;
   if (patch.elo !== undefined) profileUpdate.elo = patch.elo;
@@ -513,13 +530,18 @@ export async function updateUserProfileInDb(
     return { ok: false, error: error.message };
   }
 
-  if (patch.walletBalance !== undefined || patch.lockedStake !== undefined) {
+  if (
+    patch.walletBalance !== undefined ||
+    patch.lockedStake !== undefined ||
+    patch.currency !== undefined
+  ) {
     const vaultPayload: Record<string, unknown> = {
       user_id: userId,
       updated_at: new Date().toISOString(),
     };
     if (patch.walletBalance !== undefined) vaultPayload.available_balance = patch.walletBalance;
     if (patch.lockedStake !== undefined) vaultPayload.locked_stake = patch.lockedStake;
+    if (patch.currency !== undefined) vaultPayload.currency = patch.currency;
     await supabase.from('savings_vault').upsert(vaultPayload, { onConflict: 'user_id' });
   }
 
@@ -535,6 +557,7 @@ export async function insertRunInDb(
     matchMode?: MatchMode;
     targetSeconds: number;
     elapsedSeconds: number;
+    baselineSeconds?: number;
     stakeAmount: number;
     stakeLocked: boolean;
     checkpointsCount: number;
@@ -555,6 +578,10 @@ export async function insertRunInDb(
     proofFileSize?: number;
     verdict?: ChessVerdict | '';
     verdictBreakdown?: string;
+    verificationNotes?: string;
+    verificationRepoUrl?: string;
+    verificationQuizScore?: number;
+    verificationPassed?: boolean;
     forfeitReason?: string;
     forfeitAdvice?: string;
     retryReminderActive?: boolean;
@@ -576,6 +603,7 @@ export async function insertRunInDb(
       match_mode: params.matchMode === 'online' ? 'online' : 'personal',
       target_seconds: Math.max(1, params.targetSeconds),
       elapsed_seconds: Math.max(0, params.elapsedSeconds),
+      baseline_seconds: Math.max(0, Math.round(params.baselineSeconds ?? 0)),
       stake_amount: params.matchMode === 'online' ? 0 : Math.max(0, params.stakeAmount),
       stake_locked: params.matchMode === 'online' ? false : params.stakeLocked,
       checkpoints_count: Math.max(0, params.checkpointsCount),
@@ -594,6 +622,10 @@ export async function insertRunInDb(
       proof_file_size: Math.max(0, Math.round(params.proofFileSize ?? 0)),
       verdict: params.verdict ?? '',
       verdict_breakdown: params.verdictBreakdown ?? '',
+      verification_notes: params.verificationNotes ?? '',
+      verification_repo_url: params.verificationRepoUrl ?? '',
+      verification_quiz_score: Math.max(0, Math.round(params.verificationQuizScore ?? 0)),
+      verification_passed: Boolean(params.verificationPassed),
       forfeit_reason: params.forfeitReason ?? '',
       forfeit_advice: params.forfeitAdvice ?? '',
       retry_reminder_active: Boolean(params.retryReminderActive),
@@ -614,6 +646,7 @@ export async function updateRunInDb(
   patch: {
     targetSeconds?: number;
     elapsedSeconds?: number;
+    baselineSeconds?: number;
     stakeAmount?: number;
     stakeLocked?: boolean;
     checkpointsCount?: number;
@@ -630,6 +663,10 @@ export async function updateRunInDb(
     proofFileSize?: number;
     verdict?: ChessVerdict | '';
     verdictBreakdown?: string;
+    verificationNotes?: string;
+    verificationRepoUrl?: string;
+    verificationQuizScore?: number;
+    verificationPassed?: boolean;
     forfeitReason?: string;
     forfeitAdvice?: string;
     retryReminderActive?: boolean;
@@ -642,6 +679,9 @@ export async function updateRunInDb(
   };
   if (patch.targetSeconds !== undefined) updatePayload.target_seconds = Math.max(1, patch.targetSeconds);
   if (patch.elapsedSeconds !== undefined) updatePayload.elapsed_seconds = Math.max(0, patch.elapsedSeconds);
+  if (patch.baselineSeconds !== undefined) {
+    updatePayload.baseline_seconds = Math.max(0, Math.round(patch.baselineSeconds));
+  }
   if (patch.stakeAmount !== undefined) updatePayload.stake_amount = Math.max(0, patch.stakeAmount);
   if (patch.stakeLocked !== undefined) updatePayload.stake_locked = patch.stakeLocked;
   if (patch.checkpointsCount !== undefined) updatePayload.checkpoints_count = Math.max(0, patch.checkpointsCount);
@@ -664,6 +704,16 @@ export async function updateRunInDb(
   }
   if (patch.verdict !== undefined) updatePayload.verdict = patch.verdict;
   if (patch.verdictBreakdown !== undefined) updatePayload.verdict_breakdown = patch.verdictBreakdown;
+  if (patch.verificationNotes !== undefined) updatePayload.verification_notes = patch.verificationNotes;
+  if (patch.verificationRepoUrl !== undefined) {
+    updatePayload.verification_repo_url = patch.verificationRepoUrl;
+  }
+  if (patch.verificationQuizScore !== undefined) {
+    updatePayload.verification_quiz_score = Math.max(0, Math.round(patch.verificationQuizScore));
+  }
+  if (patch.verificationPassed !== undefined) {
+    updatePayload.verification_passed = patch.verificationPassed;
+  }
   if (patch.forfeitReason !== undefined) updatePayload.forfeit_reason = patch.forfeitReason;
   if (patch.forfeitAdvice !== undefined) updatePayload.forfeit_advice = patch.forfeitAdvice;
   if (patch.retryReminderActive !== undefined) {
@@ -1373,4 +1423,31 @@ export function subscribeToRoom(
   return () => {
     void client.removeChannel(channel);
   };
+}
+
+export async function fetchTopicBaselineFromDb(category: string): Promise<{
+  communityCount: number;
+  communityAvgSeconds: number | null;
+}> {
+  if (!supabase) return { communityCount: 0, communityAvgSeconds: null };
+  const clean = category.trim().toUpperCase();
+  if (!clean) return { communityCount: 0, communityAvgSeconds: null };
+
+  try {
+    const { data, error } = await supabase.rpc('get_topic_baseline', {
+      p_category: clean,
+    });
+    if (error || !data) {
+      return { communityCount: 0, communityAvgSeconds: null };
+    }
+    const row = data as Record<string, unknown>;
+    const count = Number(row.sample_count ?? 0);
+    const avg = Number(row.avg_seconds ?? 0);
+    return {
+      communityCount: Number.isFinite(count) ? Math.max(0, count) : 0,
+      communityAvgSeconds: count > 0 && Number.isFinite(avg) && avg > 0 ? avg : null,
+    };
+  } catch {
+    return { communityCount: 0, communityAvgSeconds: null };
+  }
 }

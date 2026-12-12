@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { formatCurrency } from '../lib/currency';
 import { NavTab, ThemeMode, UserAccount } from '../types';
 import { SketchIcon } from './SketchIcon';
 
@@ -7,7 +8,7 @@ interface HeaderProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   theme: ThemeMode;
-  onToggleTheme: () => void;
+  onToggleTheme: (event?: React.MouseEvent<HTMLElement>) => void;
   elo: number;
   honor: number;
   walletBalance: number;
@@ -31,7 +32,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement>(null);
-  const formattedWallet = `₹${walletBalance.toLocaleString('en-IN')}`;
+  const formattedWallet = formatCurrency(walletBalance, user.currency);
 
   useEffect(() => {
     if (!profileMenuOpen) return undefined;
@@ -154,9 +155,9 @@ export const Header: React.FC<HeaderProps> = ({
                 role="menu"
                 aria-label="Profile options"
                 data-glass-surface="popover"
-                className="profile-menu-popover absolute right-0 mt-2.5 w-60 rounded-xl bg-light-surface-container-lowest/[0.98] dark:bg-dark-surface-container-low/[0.98] backdrop-blur-xl border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-2 z-50"
+                className="profile-menu-popover absolute right-0 mt-2.5 w-60 rounded-xl bg-light-surface-container-lowest/[0.98] dark:bg-dark-surface-container-low/[0.98] backdrop-blur-xl border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-2.5 z-50"
               >
-                <div className="px-2.5 py-2 border-b border-light-outline-variant/70 dark:border-dark-outline-variant/70">
+                <div className="px-3 py-2.5 border-b border-light-outline-variant/70 dark:border-dark-outline-variant/70">
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-success" aria-hidden="true" />
                     <span className="font-mono text-mono-sm font-semibold text-light-on-surface dark:text-dark-on-surface truncate">
@@ -168,7 +169,7 @@ export const Header: React.FC<HeaderProps> = ({
                   </p>
                 </div>
 
-                <div className="mt-1.5 flex flex-col gap-1">
+                <div className="mt-2 flex flex-col gap-1">
                   <button
                     type="button"
                     role="menuitem"
@@ -176,7 +177,7 @@ export const Header: React.FC<HeaderProps> = ({
                       setProfileMenuOpen(false);
                       onSelectTab('Profile');
                     }}
-                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left font-label text-label-md transition-colors cursor-pointer ${
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-left font-label text-label-md transition-colors cursor-pointer ${
                       activeTab === 'Profile'
                         ? 'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
                         : 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high'
@@ -193,7 +194,7 @@ export const Header: React.FC<HeaderProps> = ({
                     type="button"
                     role="menuitem"
                     onClick={onToggleTheme}
-                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high transition-colors cursor-pointer"
+                    className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-left font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high transition-colors cursor-pointer"
                   >
                     <span className="inline-flex items-center gap-2.5">
                       <SketchIcon name={theme === 'dark' ? 'light_mode' : 'dark_mode'} className="text-[18px]" />
@@ -217,7 +218,7 @@ export const Header: React.FC<HeaderProps> = ({
                       setProfileMenuOpen(false);
                       onSignOut();
                     }}
-                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left font-label text-label-md text-terracotta dark:text-dark-secondary hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high transition-colors cursor-pointer"
+                    className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-left font-label text-label-md text-terracotta dark:text-dark-secondary hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high transition-colors cursor-pointer"
                   >
                     <span className="inline-flex items-center gap-2.5">
                       <SketchIcon name="logout" className="text-[18px]" />

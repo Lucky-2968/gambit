@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { CURRENCY_OPTIONS, formatCurrency, getCurrencyMeta } from '../lib/currency';
 import {
   Challenge,
+  CurrencyCode,
   FriendshipRecord,
   GlassStyle,
   NavTab,
@@ -27,6 +29,7 @@ interface ProfileViewProps {
     displayName: string;
     username: string;
     bio: string;
+    currency: CurrencyCode;
   }) => Promise<{ ok: boolean; error?: string }>;
   onSearchProfiles: (query: string) => Promise<PublicProfileSummary[]>;
   onSendFriendRequest: (targetUserId: string) => Promise<{ ok: boolean; error?: string }>;
@@ -144,6 +147,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [editDisplayName, setEditDisplayName] = useState(user.displayName);
   const [editUsername, setEditUsername] = useState(user.username);
   const [editBio, setEditBio] = useState(user.bio ?? '');
+  const [editCurrency, setEditCurrency] = useState<CurrencyCode>(
+    () => getCurrencyMeta(user.currency).code
+  );
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
 
@@ -151,7 +157,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setEditDisplayName(user.displayName);
     setEditUsername(user.username);
     setEditBio(user.bio ?? '');
-  }, [user.displayName, user.username, user.bio]);
+    setEditCurrency(getCurrencyMeta(user.currency).code);
+  }, [user.bio, user.currency, user.displayName, user.username]);
 
   // Friends & Competitor Search State
   const [friendQuery, setFriendQuery] = useState('');
@@ -199,6 +206,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       displayName: cleanDisplay,
       username: cleanUser,
       bio: editBio.trim(),
+      currency: editCurrency,
     });
     setSavingProfile(false);
     if (!res.ok) {
@@ -290,7 +298,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <div className="lg:col-span-8 flex flex-col gap-gutter-md lg:gap-gutter-lg">
           {/* Glass Material Switcher (Liquid Glass / Ice Glass / Classic) */}
           <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md md:p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-md">
-            <div className="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-sm">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant pb-3.5">
               <div>
                 <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
                   Surface Material &amp; Glass Engine
@@ -380,14 +388,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     data-edge-glow="true"
                     onClick={() => onChangeGlassStyle(option.id)}
                     aria-pressed={selected}
-                    className={`group text-left rounded-lg border p-gutter-sm md:p-gutter-md flex flex-col gap-2.5 transition-all cursor-pointer ${
+                    className={`group text-left rounded-lg border p-3.5 md:p-gutter-md flex flex-col gap-2.5 transition-all cursor-pointer ${
                       selected
                         ? 'border-burnished-amber ring-1 ring-burnished-amber/50 bg-light-primary-container/35 dark:bg-dark-primary-container/35'
                         : 'border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low/65 dark:bg-dark-surface-container/65 hover:border-burnished-amber/60'
                     }`}
                   >
                     <div
-                      className="w-full h-14 rounded-md border flex items-center justify-between px-3 backdrop-blur-md"
+                      className="w-full h-14 rounded-md border flex items-center justify-between px-3.5 backdrop-blur-md"
                       style={option.swatchStyle}
                     >
                       <SketchIcon
@@ -400,7 +408,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                               : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
                         }`}
                       />
-                      <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-black/10 dark:bg-white/10 text-light-on-surface dark:text-dark-on-surface">
+                      <span className="font-mono text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full bg-black/10 dark:bg-white/10 text-light-on-surface dark:text-dark-on-surface">
                         {option.badge}
                       </span>
                     </div>
@@ -427,7 +435,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
           {/* Core Stats Overview */}
           <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md md:p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-md">
-            <div className="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-sm">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant pb-3.5">
               <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
                 Standing &amp; Escrow Overview
               </h2>
@@ -476,10 +484,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   Available Wallet
                 </span>
                 <span className="font-mono text-title-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                  ₹{walletBalance.toLocaleString('en-IN')}
+                  {formatCurrency(walletBalance, user.currency)}
                 </span>
                 <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Escrow Ready
+                  {getCurrencyMeta(user.currency).code} • Escrow Ready
                 </span>
               </div>
 
@@ -488,7 +496,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   Locked Stake
                 </span>
                 <span className="font-mono text-title-lg text-burnished-amber tabular-nums">
-                  ₹{challenge.stakeLocked ? challenge.stakeAmount : 0}
+                  {formatCurrency(challenge.stakeLocked ? challenge.stakeAmount : 0, user.currency)}
                 </span>
                 <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                   {challenge.stakeLocked ? 'Active Escrow' : 'Unlocked'}
@@ -511,7 +519,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
           {/* Identity & Bio Editor */}
           <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md md:p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-md">
-            <div className="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-sm">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant pb-3.5">
               <div>
                 <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
                   Competitor Identity
@@ -538,7 +546,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 {profileError && (
                   <div
                     role="alert"
-                    className="rounded-lg border border-terracotta/40 bg-terracotta/10 px-3 py-2 text-body-sm text-terracotta dark:text-dark-secondary"
+                    className="rounded-lg border border-terracotta/40 bg-terracotta/10 px-4 py-3 text-body-sm text-terracotta dark:text-dark-secondary"
                   >
                     {profileError}
                   </div>
@@ -567,19 +575,37 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     />
                   </label>
                 </div>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
-                    Focus Bio
-                  </span>
-                  <input
-                    type="text"
-                    value={editBio}
-                    onChange={(e) => setEditBio(e.target.value)}
-                    placeholder="Systems builder · Daily 45m sprints"
-                    maxLength={140}
-                    className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
-                  />
-                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                      Focus Bio
+                    </span>
+                    <input
+                      type="text"
+                      value={editBio}
+                      onChange={(e) => setEditBio(e.target.value)}
+                      placeholder="Systems builder · Daily 45m sprints"
+                      maxLength={140}
+                      className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                      Account Currency
+                    </span>
+                    <select
+                      value={editCurrency}
+                      onChange={(e) => setEditCurrency(e.target.value as CurrencyCode)}
+                      className="h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+                    >
+                      {CURRENCY_OPTIONS.map((opt) => (
+                        <option key={opt.code} value={opt.code}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
                 <div className="flex justify-end pt-1">
                   <button
                     type="submit"
@@ -598,7 +624,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
       {/* Friends & Competitor Discovery */}
       <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md md:p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-md">
-        <div className="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-sm">
+        <div className="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant pb-3.5">
           <div>
             <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
               Friends &amp; Competitor Discovery
@@ -712,7 +738,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       {incomingRequests.map((req) => (
                         <div
                           key={req.id}
-                          className="rounded-lg border border-burnished-amber/35 bg-burnished-amber/5 p-gutter-sm flex items-center justify-between gap-2"
+                          className="rounded-lg border border-burnished-amber/35 bg-burnished-amber/5 p-3.5 flex items-center justify-between gap-3"
                         >
                           <div className="min-w-0">
                             <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
@@ -722,18 +748,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                               @{req.friend.username} • {req.friend.elo} ELO • Lv {req.friend.level}
                             </p>
                           </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
+                          <div className="flex items-center gap-2 shrink-0">
                             <button
                               type="button"
                               onClick={() => onRespondFriendRequest(req.id, 'accepted')}
-                              className="px-3 py-1 rounded-full bg-success text-on-success font-label text-label-sm cursor-pointer hover:opacity-95"
+                              className="px-3.5 py-1.5 rounded-full bg-success text-on-success font-label text-label-sm cursor-pointer hover:opacity-95"
                             >
                               Accept
                             </button>
                             <button
                               type="button"
                               onClick={() => onRespondFriendRequest(req.id, 'declined')}
-                              className="px-2.5 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm cursor-pointer hover:text-terracotta"
+                              className="px-3 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm cursor-pointer hover:text-terracotta"
                             >
                               Decline
                             </button>
@@ -753,7 +779,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       {outgoingRequests.map((req) => (
                         <div
                           key={req.id}
-                          className="rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low/70 dark:bg-dark-surface-container/70 p-gutter-sm flex items-center justify-between gap-2"
+                          className="rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low/70 dark:bg-dark-surface-container/70 p-3.5 flex items-center justify-between gap-3"
                         >
                           <div className="min-w-0">
                             <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
@@ -766,7 +792,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onRemoveFriendship(req.id)}
-                            className="px-2.5 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm cursor-pointer hover:text-terracotta"
+                            className="px-3.5 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm cursor-pointer hover:text-terracotta"
                           >
                             Cancel
                           </button>
@@ -814,7 +840,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                         </button>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 font-mono text-[11px] tabular-nums">
+                      <div className="grid grid-cols-3 gap-2 pt-3 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 font-mono text-[11px] tabular-nums">
                         <div>
                           <span className="block text-light-on-surface-variant dark:text-dark-on-surface-variant">ELO</span>
                           <span className="text-burnished-amber dark:text-dark-primary font-semibold">{rel.friend.elo}</span>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { ArenaView, VerdictResultSummary } from './components/ArenaView';
 import { AuthPage, RegisteredUserDraft } from './components/AuthPage';
@@ -8,7 +8,13 @@ import { DashboardView } from './components/DashboardView';
 import { GlobalEdgeGlow } from './components/GlobalEdgeGlow';
 import { Header } from './components/Header';
 import { LandingPage } from './components/LandingPage';
-import { CheckInModal, ForfeitModal, NewChallengeModal } from './components/Modals';
+import {
+  CheckInModal,
+  FastCompletionVerificationPayload,
+  FastCompletionVerifyModal,
+  ForfeitModal,
+  NewChallengeModal,
+} from './components/Modals';
 import { NotificationsView } from './components/NotificationsView';
 import { ProfileView } from './components/ProfileView';
 import {
@@ -27,11 +33,18 @@ import {
   INITIAL_ROOM_SEATS,
   SAMPLE_ROOM_INVITES,
 } from './data/initialData';
+import { detectDefaultCurrencyCode, formatCurrency } from './lib/currency';
 import {
   calculateDifficultyAndElo,
+  computeTopicBaseline,
   evaluateCompletionVerdict,
   formatDurationShort,
+  isFastCompletion,
 } from './lib/difficulty';
+import {
+  resolveThemeOriginFromEvent,
+  triggerInkBleedThemeChange,
+} from './lib/inkBleedTheme';
 import {
   ArenaRoom,
   AppRoute,
@@ -39,6 +52,7 @@ import {
   BlueprintItem,
   Challenge,
   ChessVerdict,
+  CurrencyCode,
   DifficultyTier,
   FeedItem,
   FriendshipRecord,
@@ -65,6 +79,7 @@ import {
   fetchPublicRooms,
   fetchRoomById,
   fetchRoomSeats,
+  fetchTopicBaselineFromDb,
   insertBlueprintInDb,
   insertRunInDb,
   joinPrivateRoomByCodeInDb,
@@ -193,8 +208,18 @@ export default function App() {
   const [newChallengeOpen, setNewChallengeOpen] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [forfeitModalOpen, setForfeitModalOpen] = useState(false);
+  const [pendingFastCompletion, setPendingFastCompletion] = useState<{
+    actualSeconds: number;
+    targetSeconds: number;
+    baselineSeconds: number;
+    baselineSourceLabel: string;
+    communityCount: number;
+    communityAvgSeconds: number | null;
+  } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  const currency: CurrencyCode = user?.currency ?? detectDefaultCurrencyCode();
 
   const hydratedUserIdRef = useRef<string | null>(null);
   const hydratingUserIdRef = useRef<string | null>(null);
@@ -266,6 +291,19 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.glass = glassStyle;
   }, [glassStyle]);
+
+  const handleToggleTheme = useCallback(
+    (event?: React.MouseEvent<HTMLElement>) => {
+      const nextTheme: ThemeMode = theme === 'dark' ? 'light' : 'dark';
+      const origin = resolveThemeOriginFromEvent(event);
+      triggerInkBleedThemeChange({
+        nextTheme,
+        origin,
+        applyTheme: setTheme,
+      });
+    },
+    [theme]
+  );
 
   // Live UTC clock + live chronograph tick when running
   useEffect(() => {
@@ -439,6 +477,11 @@ export default function App() {
         forfeitReason?: string;
         forfeitAdvice?: string;
         retryReminderActive?: boolean;
+        baselineSeconds?: number;
+        verificationNotes?: string;
+        verificationRepoUrl?: string;
+        verificationQuizScore?: number;
+        verificationPassed?: boolean;
         skipDbInsert?: boolean;
       }
     ) => {
@@ -487,6 +530,11 @@ export default function App() {
           forfeitReason: runSnapshot?.forfeitReason ?? entry.forfeitReason,
           forfeitAdvice: runSnapshot?.forfeitAdvice ?? entry.forfeitAdvice,
           retryReminderActive: runSnapshot?.retryReminderActive ?? entry.retryReminderActive,
+          baselineSeconds: runSnapshot?.baselineSeconds ?? challenge.baselineSeconds,
+          verificationNotes: runSnapshot?.verificationNotes,
+          verificationRepoUrl: runSnapshot?.verificationRepoUrl,
+          verificationQuizScore: runSnapshot?.verificationQuizScore,
+          verificationPassed: runSnapshot?.verificationPassed,
         }).then((insertedId) => {
           if (insertedId && runSnapshot?.status === 'active') {
             setActiveRunId(insertedId);
@@ -521,7 +569,7 @@ export default function App() {
           id: `aud-init-${Date.now()}`,
           timestampUtc: formatUtcNow(),
           type: 'Challenge Start',
-          summary: `Fresh account initialized for @${account.username} (Level ${account.level}, ${account.honor} Honor, ₹0 vault)`,
+          summary: `Fresh account initialized for @${account.username} (Level ${account.level}, ${account.honor} Honor, ${formatCurrency(0, account.currency)} vault)`,
           amountDelta: 0,
           eloDelta: 0,
           honorDelta: 0,
@@ -563,6 +611,7 @@ export default function App() {
     setNewChallengeOpen(false);
     setCheckInOpen(false);
     setForfeitModalOpen(false);
+    setPendingFastCompletion(null);
     navigateTo('/');
     showNotice('Signed out cleanly.');
   }, [navigateTo, showNotice]);
@@ -758,177 +807,279 @@ export default function App() {
     ]
   );
 
-  // Complete Run: records ACTUAL elapsed time + computes Chess-Style Verdict + Mode-Scoped rewards
-  const handleCompleteRun = useCallback(() => {
-    const actualSeconds = Math.max(1, challenge.elapsedSeconds);
-    const isOnline = challenge.matchMode === 'online';
-    const dynamic = calculateDifficultyAndElo(
-      challenge.category,
-      Math.round(challenge.targetSeconds / 60)
-    );
+  const finalizeRunCompletion = useCallback(
+    (opts: {
+      actualSeconds: number;
+      baselineSeconds: number;
+      communityCount: number;
+      communityAvgSeconds: number | null;
+      verification?: FastCompletionVerificationPayload;
+    }) => {
+      const actualSeconds = Math.max(1, opts.actualSeconds);
+      const isOnline = challenge.matchMode === 'online';
+      const dynamic = calculateDifficultyAndElo(
+        challenge.category,
+        Math.round(challenge.targetSeconds / 60)
+      );
 
-    const evalRes = evaluateCompletionVerdict({
-      actualSeconds,
-      targetSeconds: challenge.targetSeconds,
-      difficulty: challenge.difficulty,
-      category: challenge.category,
-      checkpointsCount: challenge.checkpointsCount,
-      historicalRuns: runHistory,
-    });
+      const finalMediaUrl = opts.verification?.proofMediaUrl ?? challenge.proofMediaUrl ?? '';
+      const finalMediaType = opts.verification?.proofMediaType ?? challenge.proofMediaType ?? '';
+      const finalFileName = opts.verification?.proofFileName ?? challenge.proofFileName ?? '';
+      const finalMimeType = opts.verification?.proofMimeType ?? challenge.proofMimeType ?? '';
+      const finalFileSize = opts.verification?.proofFileSize ?? challenge.proofFileSize ?? 0;
 
-    const verdictFactor =
-      evalRes.verdict === 'Brilliant'
-        ? 1.25
-        : evalRes.verdict === 'Great'
-          ? 1.1
-          : evalRes.verdict === 'Solid'
-            ? 1.0
-            : evalRes.verdict === 'Inaccuracy'
-              ? 0.65
-              : evalRes.verdict === 'Mistake'
-                ? 0.35
-                : 0.1;
-
-    const eloGain = isOnline ? Math.max(2, Math.round(dynamic.eloReward * verdictFactor)) : 0;
-    const stakeRefund = !isOnline && challenge.stakeLocked ? challenge.stakeAmount : 0;
-    const nextWallet = walletBalance + stakeRefund;
-    const nextElo = elo + eloGain;
-    const nextHonor = Math.min(100, honor + 2);
-    const nextExp = (user?.exp ?? 0) + 65;
-    const nextRp = (user?.rp ?? 0) + (isOnline ? 25 : 0);
-    const nextLevel = Math.max(1, Math.floor(nextExp / 100) + 1);
-
-    const completedRecord: RunRecord = {
-      id: activeRunIdRef.current || `run-${Date.now()}`,
-      title: challenge.title,
-      category: challenge.category,
-      difficulty: challenge.difficulty,
-      matchMode: challenge.matchMode,
-      targetSeconds: challenge.targetSeconds,
-      elapsedSeconds: actualSeconds,
-      checkpointsCount: challenge.checkpointsCount,
-      status: 'completed',
-      eloDelta: eloGain,
-      honorDelta: 2,
-      amountDelta: stakeRefund,
-      verdict: evalRes.verdict,
-      verdictBreakdown: evalRes.breakdown,
-      proofMediaUrl: challenge.proofMediaUrl ?? '',
-      proofMediaType: challenge.proofMediaType ?? '',
-      proofFileName: challenge.proofFileName ?? '',
-      proofMimeType: challenge.proofMimeType ?? '',
-      proofFileSize: challenge.proofFileSize ?? 0,
-      createdAt: new Date().toISOString(),
-    };
-
-    const summary = `Completed ${challenge.title} at ${formatDurationShort(actualSeconds)} / ${formatDurationShort(challenge.targetSeconds)} — Verdict: ${evalRes.verdict}${isOnline ? ` (+${eloGain} ELO)` : stakeRefund > 0 ? ` (₹${stakeRefund} returned)` : ''}`;
-
-    setChallenge((prev) => ({
-      ...prev,
-      isRunning: false,
-      stakeLocked: false,
-      elapsedSeconds: actualSeconds,
-    }));
-    setHasActiveRun(false);
-    setRunHistory((prev) => [completedRecord, ...prev.filter((r) => r.id !== completedRecord.id)]);
-    setLastVerdict({
-      runTitle: challenge.title,
-      verdict: evalRes.verdict,
-      breakdown: evalRes.breakdown,
-      actualSeconds,
-      targetSeconds: challenge.targetSeconds,
-      difficulty: challenge.difficulty,
-      matchMode: challenge.matchMode,
-      eloDelta: eloGain,
-    });
-    setWalletBalance(nextWallet);
-    setElo(nextElo);
-    setHonor(nextHonor);
-    setUser((prev) =>
-      prev
-        ? {
-            ...prev,
-            level: nextLevel,
-            exp: nextExp,
-            rp: nextRp,
-            elo: nextElo,
-            honor: nextHonor,
-            walletBalance: nextWallet,
-            tierLabel: deriveTierLabel(nextElo, nextLevel),
-          }
-        : prev
-    );
-
-    const hadDbRun = Boolean(activeRunIdRef.current);
-    if (user && user.mode !== 'guest') {
-      void updateUserProfileInDb(user.id, {
-        level: nextLevel,
-        exp: nextExp,
-        rp: nextRp,
-        elo: nextElo,
-        honor: nextHonor,
-        walletBalance: nextWallet,
-        lockedStake: 0,
+      const evalRes = evaluateCompletionVerdict({
+        actualSeconds,
+        targetSeconds: challenge.targetSeconds,
+        baselineSeconds: opts.baselineSeconds,
+        difficulty: challenge.difficulty,
+        category: challenge.category,
+        checkpointsCount: challenge.checkpointsCount,
+        historicalRuns: runHistory,
+        communityCount: opts.communityCount,
+        communityAvgSeconds: opts.communityAvgSeconds,
+        verificationPassed: opts.verification?.verificationPassed,
+        verificationProvided: opts.verification?.verificationProvided,
+        quizScorePercent: opts.verification?.quizScorePercent,
+        hasProofAttachment: Boolean(finalMediaUrl),
       });
-      if (activeRunIdRef.current) {
-        void updateRunInDb(activeRunIdRef.current, user.id, {
-          status: 'completed',
-          eventType: 'Completed Run',
+
+      const eloGain = isOnline
+        ? Math.max(2, Math.round(dynamic.eloReward * evalRes.eloMultiplier))
+        : 0;
+      const stakeRefund = !isOnline && challenge.stakeLocked ? challenge.stakeAmount : 0;
+      const nextWallet = walletBalance + stakeRefund;
+      const nextElo = elo + eloGain;
+      const honorBoost = opts.verification?.verificationPassed ? 3 : 2;
+      const nextHonor = Math.min(100, honor + honorBoost);
+      const nextExp = (user?.exp ?? 0) + (opts.verification?.verificationPassed ? 85 : 65);
+      const nextRp = (user?.rp ?? 0) + (isOnline ? 25 : 0);
+      const nextLevel = Math.max(1, Math.floor(nextExp / 100) + 1);
+
+      const completedRecord: RunRecord = {
+        id: activeRunIdRef.current || `run-${Date.now()}`,
+        title: challenge.title,
+        category: challenge.category,
+        difficulty: challenge.difficulty,
+        matchMode: challenge.matchMode,
+        targetSeconds: challenge.targetSeconds,
+        elapsedSeconds: actualSeconds,
+        baselineSeconds: opts.baselineSeconds,
+        checkpointsCount: challenge.checkpointsCount,
+        status: 'completed',
+        eloDelta: eloGain,
+        honorDelta: honorBoost,
+        amountDelta: stakeRefund,
+        verdict: evalRes.verdict,
+        verdictBreakdown: evalRes.breakdown,
+        verificationNotes: opts.verification?.notes || undefined,
+        verificationRepoUrl: opts.verification?.repoUrl || undefined,
+        verificationQuizScore: opts.verification?.verificationProvided
+          ? opts.verification.quizScorePercent
+          : undefined,
+        verificationPassed: opts.verification?.verificationProvided
+          ? opts.verification.verificationPassed
+          : undefined,
+        proofMediaUrl: finalMediaUrl,
+        proofMediaType: finalMediaType,
+        proofFileName: finalFileName,
+        proofMimeType: finalMimeType,
+        proofFileSize: finalFileSize,
+        createdAt: new Date().toISOString(),
+      };
+
+      const summary = `Completed ${challenge.title} at ${formatDurationShort(actualSeconds)} / ${formatDurationShort(challenge.targetSeconds)} — Verdict: ${evalRes.verdict}${
+        isOnline
+          ? ` (+${eloGain} ELO)`
+          : stakeRefund > 0
+            ? ` (${formatCurrency(stakeRefund, currency)} returned)`
+            : ''
+      }`;
+
+      setChallenge((prev) => ({
+        ...prev,
+        isRunning: false,
+        stakeLocked: false,
+        elapsedSeconds: actualSeconds,
+        baselineSeconds: opts.baselineSeconds,
+        proofMediaUrl: finalMediaUrl || undefined,
+        proofMediaType: (finalMediaType || undefined) as ProofMediaType | undefined,
+        proofFileName: finalFileName || undefined,
+        proofMimeType: finalMimeType || undefined,
+        proofFileSize: finalFileSize || undefined,
+      }));
+      setHasActiveRun(false);
+      setPendingFastCompletion(null);
+      setRunHistory((prev) => [completedRecord, ...prev.filter((r) => r.id !== completedRecord.id)]);
+      setLastVerdict({
+        runTitle: challenge.title,
+        verdict: evalRes.verdict,
+        breakdown: evalRes.breakdown,
+        actualSeconds,
+        targetSeconds: challenge.targetSeconds,
+        baselineSeconds: opts.baselineSeconds,
+        difficulty: challenge.difficulty,
+        matchMode: challenge.matchMode,
+        eloDelta: eloGain,
+      });
+      setWalletBalance(nextWallet);
+      setElo(nextElo);
+      setHonor(nextHonor);
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              level: nextLevel,
+              exp: nextExp,
+              rp: nextRp,
+              elo: nextElo,
+              honor: nextHonor,
+              walletBalance: nextWallet,
+              tierLabel: deriveTierLabel(nextElo, nextLevel),
+            }
+          : prev
+      );
+
+      const hadDbRun = Boolean(activeRunIdRef.current);
+      if (user && user.mode !== 'guest') {
+        void updateUserProfileInDb(user.id, {
+          level: nextLevel,
+          exp: nextExp,
+          rp: nextRp,
+          elo: nextElo,
+          honor: nextHonor,
+          walletBalance: nextWallet,
+          lockedStake: 0,
+        });
+        if (activeRunIdRef.current) {
+          void updateRunInDb(activeRunIdRef.current, user.id, {
+            status: 'completed',
+            eventType: 'Completed Run',
+            summary,
+            elapsedSeconds: actualSeconds,
+            targetSeconds: challenge.targetSeconds,
+            baselineSeconds: opts.baselineSeconds,
+            checkpointsCount: challenge.checkpointsCount,
+            stakeLocked: false,
+            eloDelta: eloGain,
+            honorDelta: honorBoost,
+            amountDelta: stakeRefund,
+            verdict: evalRes.verdict,
+            verdictBreakdown: evalRes.breakdown,
+            verificationNotes: opts.verification?.notes ?? '',
+            verificationRepoUrl: opts.verification?.repoUrl ?? '',
+            verificationQuizScore: opts.verification?.verificationProvided
+              ? opts.verification.quizScorePercent
+              : undefined,
+            verificationPassed: opts.verification?.verificationProvided
+              ? opts.verification.verificationPassed
+              : undefined,
+            proofMediaUrl: finalMediaUrl,
+            proofMediaType: finalMediaType,
+            proofFileName: finalFileName,
+            proofMimeType: finalMimeType,
+            proofFileSize: finalFileSize,
+          });
+          setActiveRunId(null);
+        }
+      }
+
+      appendAudit(
+        {
+          type: 'Completed Run',
           summary,
-          elapsedSeconds: actualSeconds,
-          targetSeconds: challenge.targetSeconds,
-          checkpointsCount: challenge.checkpointsCount,
-          stakeLocked: false,
-          eloDelta: eloGain,
-          honorDelta: 2,
           amountDelta: stakeRefund,
+          eloDelta: eloGain,
+          honorDelta: honorBoost,
+          matchMode: challenge.matchMode,
           verdict: evalRes.verdict,
           verdictBreakdown: evalRes.breakdown,
-          proofMediaUrl: challenge.proofMediaUrl ?? '',
-          proofMediaType: challenge.proofMediaType ?? '',
-          proofFileName: challenge.proofFileName ?? '',
-          proofMimeType: challenge.proofMimeType ?? '',
-          proofFileSize: challenge.proofFileSize ?? 0,
-        });
-        setActiveRunId(null);
-      }
-    }
+          proofMediaUrl: finalMediaUrl,
+          proofMediaType: finalMediaType,
+          proofFileName: finalFileName,
+          proofMimeType: finalMimeType,
+          proofFileSize: finalFileSize,
+        },
+        {
+          status: 'completed',
+          elapsedSeconds: actualSeconds,
+          stakeLocked: false,
+          baselineSeconds: opts.baselineSeconds,
+          verdict: evalRes.verdict,
+          verdictBreakdown: evalRes.breakdown,
+          verificationNotes: opts.verification?.notes,
+          verificationRepoUrl: opts.verification?.repoUrl,
+          verificationQuizScore: opts.verification?.verificationProvided
+            ? opts.verification.quizScorePercent
+            : undefined,
+          verificationPassed: opts.verification?.verificationProvided
+            ? opts.verification.verificationPassed
+            : undefined,
+          skipDbInsert: hadDbRun,
+        }
+      );
+      showNotice(`Run completed at ${formatDurationShort(actualSeconds)} — Verdict: ${evalRes.verdict}!`);
+    },
+    [
+      appendAudit,
+      challenge,
+      currency,
+      elo,
+      honor,
+      runHistory,
+      showNotice,
+      user,
+      walletBalance,
+    ]
+  );
 
-    appendAudit(
-      {
-        type: 'Completed Run',
-        summary,
-        amountDelta: stakeRefund,
-        eloDelta: eloGain,
-        honorDelta: 2,
-        matchMode: challenge.matchMode,
-        verdict: evalRes.verdict,
-        verdictBreakdown: evalRes.breakdown,
-        proofMediaUrl: challenge.proofMediaUrl ?? '',
-        proofMediaType: challenge.proofMediaType ?? '',
-        proofFileName: challenge.proofFileName ?? '',
-        proofMimeType: challenge.proofMimeType ?? '',
-        proofFileSize: challenge.proofFileSize ?? 0,
-      },
-      {
-        status: 'completed',
-        elapsedSeconds: actualSeconds,
-        stakeLocked: false,
-        verdict: evalRes.verdict,
-        verdictBreakdown: evalRes.breakdown,
-        skipDbInsert: hadDbRun,
-      }
-    );
-    showNotice(`Run completed at ${formatDurationShort(actualSeconds)} — Verdict: ${evalRes.verdict}!`);
+  // Complete Run: checks topic baseline; prompts verification if fast, else records completion & verdict
+  const handleCompleteRun = useCallback(() => {
+    const actualSeconds = Math.max(1, challenge.elapsedSeconds);
+    void fetchTopicBaselineFromDb(challenge.category)
+      .catch(() => ({ communityCount: 0, communityAvgSeconds: null }))
+      .then((community) => {
+        const baselineStats = computeTopicBaseline({
+          category: challenge.category,
+          communityCount: community.communityCount,
+          communityAvgSeconds: community.communityAvgSeconds,
+          localRuns: runHistory,
+        });
+        const effectiveBaseline = challenge.baselineSeconds ?? baselineStats.blendedBaselineSeconds;
+
+        if (
+          isFastCompletion({
+            actualSeconds,
+            targetSeconds: challenge.targetSeconds,
+            baselineSeconds: effectiveBaseline,
+          })
+        ) {
+          setChallenge((prev) => ({ ...prev, isRunning: false }));
+          setPendingFastCompletion({
+            actualSeconds,
+            targetSeconds: challenge.targetSeconds,
+            baselineSeconds: effectiveBaseline,
+            baselineSourceLabel: baselineStats.sourceLabel,
+            communityCount: baselineStats.communityCount,
+            communityAvgSeconds: baselineStats.communityAvgSeconds,
+          });
+          return;
+        }
+
+        finalizeRunCompletion({
+          actualSeconds,
+          baselineSeconds: effectiveBaseline,
+          communityCount: baselineStats.communityCount,
+          communityAvgSeconds: baselineStats.communityAvgSeconds,
+        });
+      });
   }, [
-    appendAudit,
-    challenge,
-    elo,
-    honor,
+    challenge.baselineSeconds,
+    challenge.category,
+    challenge.elapsedSeconds,
+    challenge.targetSeconds,
+    finalizeRunCompletion,
     runHistory,
-    showNotice,
-    user,
-    walletBalance,
   ]);
 
   // Forfeit with Reflection: preserves ACTUAL elapsed time, stores reason + advice + reminder
@@ -1093,7 +1244,9 @@ export default function App() {
       }
       if (nextLocked === challenge.stakeLocked) return;
       if (nextLocked && walletBalance < challenge.stakeAmount) {
-        showNotice('Vault balance is ₹0 or below stake — add funds in Audit to lock a personal stake.');
+        showNotice(
+          `Vault balance (${formatCurrency(walletBalance, currency)}) is below your stake — add funds in Audit to lock.`
+        );
         return;
       }
       const nextWallet = nextLocked
@@ -1117,11 +1270,12 @@ export default function App() {
         }
       }
 
+      const formattedStake = formatCurrency(challenge.stakeAmount, currency);
       appendAudit({
         type: 'Escrow Lock',
         summary: nextLocked
-          ? `Locked ₹${challenge.stakeAmount} personal vault stake for ${challenge.title}`
-          : `Released ₹${challenge.stakeAmount} personal stake back to vault`,
+          ? `Locked ${formattedStake} personal vault stake for ${challenge.title}`
+          : `Released ${formattedStake} personal stake back to vault`,
         amountDelta: nextLocked ? -challenge.stakeAmount : challenge.stakeAmount,
         eloDelta: 0,
         honorDelta: 0,
@@ -1129,8 +1283,8 @@ export default function App() {
       });
       showNotice(
         nextLocked
-          ? `₹${challenge.stakeAmount} personal stake locked for sprint.`
-          : `₹${challenge.stakeAmount} released back to your personal vault.`
+          ? `${formattedStake} personal stake locked for sprint.`
+          : `${formattedStake} released back to your personal vault.`
       );
     },
     [
@@ -1139,6 +1293,7 @@ export default function App() {
       challenge.stakeAmount,
       challenge.stakeLocked,
       challenge.title,
+      currency,
       showNotice,
       user,
       walletBalance,
@@ -1155,17 +1310,18 @@ export default function App() {
         void updateUserProfileInDb(user.id, { walletBalance: nextWallet });
       }
 
+      const formatted = formatCurrency(amount, currency);
       appendAudit({
         type: 'Escrow Lock',
-        summary: `Added ₹${amount} to personal savings vault`,
+        summary: `Added ${formatted} to personal savings vault`,
         amountDelta: amount,
         eloDelta: 0,
         honorDelta: 0,
         matchMode: 'personal',
       });
-      showNotice(`Added ₹${amount} to personal vault.`);
+      showNotice(`Added ${formatted} to personal vault.`);
     },
-    [appendAudit, showNotice, user, walletBalance]
+    [appendAudit, currency, showNotice, user, walletBalance]
   );
 
   const handleFeedArm = useCallback((id: string) => {
@@ -1215,7 +1371,11 @@ export default function App() {
       const mode: MatchMode = data.matchMode === 'online' ? 'online' : 'personal';
       const safeStake = mode === 'personal' ? Math.max(0, data.stakeAmount) : 0;
       const dynamic = calculateDifficultyAndElo(data.category, data.durationMinutes);
-      const effectiveDifficulty = mode === 'online' ? dynamic.difficulty : data.difficulty;
+      const effectiveDifficulty = dynamic.difficulty;
+      const initialBaseline = computeTopicBaseline({
+        category: data.category,
+        localRuns: runHistory,
+      });
 
       const nextChallenge: Challenge = {
         id: `chal-${Date.now()}`,
@@ -1227,6 +1387,7 @@ export default function App() {
         matchMode: mode,
         targetSeconds: data.durationMinutes * 60,
         elapsedSeconds: 0,
+        baselineSeconds: initialBaseline.blendedBaselineSeconds,
         ghostPacePercent: 75,
         stakeAmount: safeStake,
         stakeLocked: false,
@@ -1237,6 +1398,7 @@ export default function App() {
       setChallenge(nextChallenge);
       setHasActiveRun(true);
       setLastVerdict(null);
+      setPendingFastCompletion(null);
 
       if (data.saveAsBlueprint) {
         const bpDraft: Omit<BlueprintItem, 'id'> = {
@@ -1268,7 +1430,9 @@ export default function App() {
       appendAudit(
         {
           type: 'Challenge Start',
-          summary: `Started ${mode === 'online' ? 'Online Ranked' : 'Personal'} sprint: ${data.title} (${data.durationMinutes}m${safeStake > 0 ? ` · ₹${safeStake}` : ''})`,
+          summary: `Started ${mode === 'online' ? 'Online Ranked' : 'Personal'} sprint: ${data.title} (${data.durationMinutes}m${
+            safeStake > 0 ? ` · ${formatCurrency(safeStake, currency)}` : ''
+          })`,
           amountDelta: 0,
           eloDelta: 0,
           honorDelta: 0,
@@ -1282,7 +1446,7 @@ export default function App() {
       handleSelectTab('Arena');
       showNotice(`Launched "${data.title}" (${mode === 'online' ? 'Online Ranked' : 'Personal'}) in Arena.`);
     },
-    [appendAudit, elo, handleSelectTab, showNotice, user]
+    [appendAudit, currency, elo, handleSelectTab, runHistory, showNotice, user]
   );
 
   const handleRetryRun = useCallback(
@@ -1324,14 +1488,19 @@ export default function App() {
 
   // Profile & Friends Persistence Callbacks
   const handleUpdateProfile = useCallback(
-    async (patch: { displayName: string; username: string; bio: string }) => {
+    async (patch: {
+      displayName: string;
+      username: string;
+      bio: string;
+      currency?: CurrencyCode;
+    }) => {
       if (!user) return { ok: false, error: 'Not signed in.' };
       if (user.mode !== 'guest') {
         const res = await updateUserProfileInDb(user.id, patch);
         if (!res.ok) return res;
       }
       setUser((prev) => (prev ? { ...prev, ...patch } : prev));
-      showNotice('Profile saved.');
+      showNotice('Profile & currency preference saved.');
       return { ok: true };
     },
     [showNotice, user]
@@ -1711,7 +1880,7 @@ export default function App() {
           <LandingPage
             theme={theme}
             scrollContainerRef={scrollContainerRef}
-            onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            onToggleTheme={handleToggleTheme}
             onNavigate={navigateTo}
           />
         )}
@@ -1723,7 +1892,7 @@ export default function App() {
             redirectNotice={dashboardGateNotice}
             lastRegisteredDraft={lastRegisteredDraft}
             theme={theme}
-            onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            onToggleTheme={handleToggleTheme}
             onNavigate={navigateTo}
             onRegisterAccount={setLastRegisteredDraft}
             onAuthenticate={handleAuthenticate}
@@ -1740,7 +1909,7 @@ export default function App() {
               activeTab={activeTab}
               onSelectTab={handleSelectTab}
               theme={theme}
-              onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              onToggleTheme={handleToggleTheme}
               elo={elo}
               honor={honor}
               walletBalance={walletBalance}
@@ -1761,6 +1930,7 @@ export default function App() {
                   honor={honor}
                   accuracy={accuracy}
                   walletBalance={walletBalance}
+                  currency={currency}
                   rooms={roomSeats}
                   publicRoomsCount={publicRooms.length}
                   blueprints={allBlueprints}
@@ -1784,12 +1954,14 @@ export default function App() {
                   hasActiveRun={hasActiveRun}
                   blueprints={allBlueprints}
                   forfeitLogs={forfeitLogs}
+                  historicalRuns={runHistory}
                   lastVerdict={lastVerdict}
                   feed={feed}
                   elo={elo}
                   honor={honor}
                   accuracy={accuracy}
                   walletBalance={walletBalance}
+                  currency={currency}
                   utcClock={utcClock}
                   onLaunchConfiguredRun={(data) => handleCreateChallenge(data)}
                   onOpenNewChallenge={() => setNewChallengeOpen(true)}
@@ -1859,6 +2031,7 @@ export default function App() {
                       ? challenge.stakeAmount
                       : 0
                   }
+                  currency={currency}
                   onAddVaultFunds={handleAddVaultFunds}
                   onRetryRun={handleRetryRun}
                   onDeleteForfeitRun={handleDeleteForfeitRun}
@@ -1933,6 +2106,8 @@ export default function App() {
         open={newChallengeOpen}
         theme={theme}
         walletBalance={walletBalance}
+        currency={currency}
+        historicalRuns={runHistory}
         onClose={() => setNewChallengeOpen(false)}
         onCreate={handleCreateChallenge}
       />
@@ -1957,6 +2132,35 @@ export default function App() {
         checkpointsCount={challenge.checkpointsCount}
         onClose={() => setForfeitModalOpen(false)}
         onConfirmForfeit={handleConfirmForfeit}
+      />
+
+      <FastCompletionVerifyModal
+        open={Boolean(pendingFastCompletion)}
+        userId={user?.id ?? 'guest'}
+        challengeTitle={challenge.title}
+        category={challenge.category}
+        actualSeconds={pendingFastCompletion?.actualSeconds ?? challenge.elapsedSeconds}
+        targetSeconds={pendingFastCompletion?.targetSeconds ?? challenge.targetSeconds}
+        baselineSeconds={
+          pendingFastCompletion?.baselineSeconds ??
+          challenge.baselineSeconds ??
+          challenge.targetSeconds
+        }
+        baselineSourceLabel={
+          pendingFastCompletion?.baselineSourceLabel ?? 'Topic baseline verification'
+        }
+        hasExistingProof={Boolean(challenge.proofMediaUrl)}
+        onClose={() => setPendingFastCompletion(null)}
+        onComplete={(verification) => {
+          if (!pendingFastCompletion) return;
+          finalizeRunCompletion({
+            actualSeconds: pendingFastCompletion.actualSeconds,
+            baselineSeconds: pendingFastCompletion.baselineSeconds,
+            communityCount: pendingFastCompletion.communityCount,
+            communityAvgSeconds: pendingFastCompletion.communityAvgSeconds,
+            verification,
+          });
+        }}
       />
     </div>
   );

@@ -1,9 +1,11 @@
 import React, { useMemo } from 'react';
+import { formatCurrency, getCurrencyMeta } from '../lib/currency';
 import { formatDurationShort } from '../lib/difficulty';
 import {
   AuditEntry,
   BlueprintItem,
   Challenge,
+  CurrencyCode,
   GlassStyle,
   NavTab,
   ReviewSubmission,
@@ -25,6 +27,7 @@ interface DashboardViewProps {
   honor: number;
   accuracy: number;
   walletBalance: number;
+  currency?: CurrencyCode;
   rooms: RoomSeat[];
   publicRoomsCount?: number;
   blueprints: BlueprintItem[];
@@ -55,6 +58,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   honor,
   accuracy,
   walletBalance,
+  currency,
   rooms,
   publicRoomsCount = 0,
   blueprints,
@@ -68,6 +72,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onRetryRun,
   onDeleteForfeitRun,
 }) => {
+  const currencyMeta = useMemo(() => getCurrencyMeta(currency), [currency]);
   const progressPct = Math.min(
     100,
     Math.round((challenge.elapsedSeconds / Math.max(1, challenge.targetSeconds)) * 100)
@@ -207,11 +212,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             />
           </div>
           <p className="mt-2 font-mono text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
-            ₹{walletBalance.toLocaleString('en-IN')}
+            {formatCurrency(walletBalance, currencyMeta.code)}
           </p>
           <p className="mt-0.5 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             {challenge.matchMode === 'personal' && challenge.stakeLocked
-              ? `₹${challenge.stakeAmount} personal lock`
+              ? `${formatCurrency(challenge.stakeAmount, currencyMeta.code)} personal lock`
               : 'Personal matches only'}
           </p>
         </button>
@@ -259,7 +264,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {forfeitReminders.slice(0, 2).map((rem) => (
             <div
               key={rem.id}
-              className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3"
+              className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-4 py-3.5 flex flex-wrap items-center justify-between gap-3"
             >
               <div className="min-w-0 flex-1">
                 <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
@@ -268,7 +273,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     ({formatDurationShort(rem.elapsedSeconds)} / {formatDurationShort(rem.targetSeconds)})
                   </span>
                 </p>
-                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-1">
+                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-1 mt-0.5">
                   {rem.forfeitAdvice || rem.forfeitReason || 'Ready for a fresh, sustainable attempt.'}
                 </p>
               </div>
@@ -276,14 +281,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onDeleteForfeitRun(rem.id)}
-                  className="px-3 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-terracotta font-label text-label-sm cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-terracotta font-label text-label-sm cursor-pointer"
                 >
                   Delete
                 </button>
                 <button
                   type="button"
                   onClick={() => onRetryRun(rem)}
-                  className="px-3.5 py-1 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer"
+                  className="px-4 py-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer"
                 >
                   Retry Run
                 </button>
@@ -366,7 +371,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     No Active Timer Running
                   </h2>
                   <p className="mt-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    Open Arena to pick Personal (Vault ₹) or Online Ranked (Dynamic ELO), topic, and duration.
+                    Open Arena to pick Personal (Vault {currencyMeta.symbol}) or Online Ranked (Dynamic ELO), topic, and duration.
                   </p>
                 </div>
                 <span className="px-4 py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm shrink-0">
@@ -462,7 +467,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     key={`${seat.userId || seat.seatNumber}-${seat.handle}`}
                     type="button"
                     onClick={() => onNavigateTab('Rooms')}
-                    className="py-2.5 flex items-center justify-between gap-gutter-sm text-left hover:opacity-90 transition-opacity cursor-pointer group"
+                    className="py-3.5 flex items-center justify-between gap-gutter-sm text-left hover:opacity-90 transition-opacity cursor-pointer group"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { formatCurrency, getCurrencyMeta } from '../lib/currency';
 import {
   calculateDifficultyAndElo,
   formatDurationShort,
@@ -9,6 +10,7 @@ import {
   ArenaRoom,
   AuditEntry,
   BlueprintItem,
+  CurrencyCode,
   DifficultyTier,
   ReviewSubmission,
   RoomSeat,
@@ -371,7 +373,7 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
       {/* Create Room Panel */}
       {createOpen && (
         <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-burnished-amber/45 p-gutter-lg shadow-sm dark:shadow-none flex flex-col gap-gutter-md">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-light-outline-variant dark:border-dark-outline-variant pb-3.5">
             <div>
               <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
                 Create Online Ranked Room
@@ -412,7 +414,7 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
             {createError && (
               <div
                 role="alert"
-                className="rounded-lg border border-terracotta/40 bg-terracotta/10 px-3.5 py-2 text-body-sm text-terracotta dark:text-dark-secondary"
+                className="rounded-lg border border-terracotta/40 bg-terracotta/10 px-4 py-3 text-body-sm text-terracotta dark:text-dark-secondary"
               >
                 {createError}
               </div>
@@ -447,13 +449,13 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {TOPIC_CATEGORIES.slice(0, 6).map((t) => (
                 <button
                   key={t.label}
                   type="button"
                   onClick={() => setRoomCategory(t.label)}
-                  className={`px-2.5 py-1 rounded-full font-mono text-[10px] border cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-full font-mono text-[10px] border cursor-pointer ${
                     roomCategory.trim().toUpperCase() === t.label
                       ? 'border-burnished-amber bg-burnished-amber/15 text-burnished-amber'
                       : 'border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant'
@@ -521,7 +523,7 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
               </label>
             </div>
 
-            <div className="rounded-lg bg-burnished-amber/10 border border-burnished-amber/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-mono-sm">
+            <div className="rounded-lg bg-burnished-amber/10 border border-burnished-amber/30 px-4 py-3 flex flex-wrap items-center justify-between gap-2 font-mono text-mono-sm">
               <span className="text-burnished-amber font-semibold">
                 Calculated Tier: {dynamicRoomCalc.difficulty}
               </span>
@@ -607,7 +609,7 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
                   >
                     <div className="flex flex-col gap-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-burnished-amber/12 text-burnished-amber dark:text-dark-primary">
+                        <span className="font-mono text-[11px] px-2.5 py-1 rounded-full bg-burnished-amber/12 text-burnished-amber dark:text-dark-primary">
                           {room.code}
                         </span>
                         <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
@@ -627,7 +629,7 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
                       )}
                     </div>
 
-                    <div className="pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between gap-2">
+                    <div className="pt-3 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between gap-2">
                       <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
                         Floor: {room.eloFloor} ELO
                       </span>
@@ -686,7 +688,7 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
             {codeError && (
               <div
                 role="alert"
-                className="rounded-lg border border-terracotta/40 bg-terracotta/10 px-3 py-2 text-body-sm text-terracotta dark:text-dark-secondary"
+                className="rounded-lg border border-terracotta/40 bg-terracotta/10 px-4 py-3 text-body-sm text-terracotta dark:text-dark-secondary"
               >
                 {codeError}
               </div>
@@ -709,15 +711,15 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
           </form>
 
           {myRooms.length > 0 && (
-            <div className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+            <div className="pt-3.5 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2.5">
               <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Your Rooms ({myRooms.length})
               </span>
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 {myRooms.map((r) => (
                   <div
                     key={r.id}
-                    className={`rounded-lg border px-3 py-2 flex items-center justify-between gap-2 ${
+                    className={`rounded-lg border px-3.5 py-2.5 flex items-center justify-between gap-2.5 ${
                       r.id === activeRoomId
                         ? 'border-burnished-amber bg-burnished-amber/10'
                         : 'border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low/70 dark:bg-dark-surface-container/70'
@@ -888,19 +890,19 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container">
-                  <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">
+                  <th className="py-3 px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">
                     Standing
                   </th>
-                  <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">
+                  <th className="py-3 px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">
                     Competitor
                   </th>
-                  <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">
+                  <th className="py-3 px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">
                     Active Challenge
                   </th>
-                  <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase text-right">
+                  <th className="py-3 px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase text-right">
                     ELO • Honor • Accuracy
                   </th>
-                  <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase text-right">
+                  <th className="py-3 px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase text-right">
                     Pause Consensus
                   </th>
                 </tr>
@@ -1118,6 +1120,7 @@ interface AuditViewProps {
   runHistory: RunRecord[];
   walletBalance: number;
   escrowLocked: number;
+  currency?: CurrencyCode;
   onAddVaultFunds: (amount: number) => void;
   onRetryRun: (run: RunRecord) => void;
   onDeleteForfeitRun: (runId: string) => void;
@@ -1128,10 +1131,12 @@ export const AuditView: React.FC<AuditViewProps> = ({
   runHistory,
   walletBalance,
   escrowLocked,
+  currency,
   onAddVaultFunds,
   onRetryRun,
   onDeleteForfeitRun,
 }) => {
+  const currencyMeta = useMemo(() => getCurrencyMeta(currency), [currency]);
   const forfeitedRuns = useMemo(
     () => runHistory.filter((r) => r.status === 'forfeited'),
     [runHistory]
@@ -1155,20 +1160,22 @@ export const AuditView: React.FC<AuditViewProps> = ({
 
         <div className="flex flex-wrap items-center gap-gutter-md font-mono text-mono-md tabular-nums">
           <span className="text-light-on-surface dark:text-dark-on-surface">
-            Personal Vault: ₹{walletBalance.toLocaleString('en-IN')}
+            Personal Vault: {formatCurrency(walletBalance, currencyMeta.code)}
           </span>
           <span className="text-burnished-amber">
-            Personal Locked: ₹{escrowLocked.toLocaleString('en-IN')}
+            Personal Locked: {formatCurrency(escrowLocked, currencyMeta.code)}
           </span>
           <button
             type="button"
-            onClick={() => onAddVaultFunds(500)}
-            aria-label="Add ₹500 to Vault"
-            title="Add ₹500 to Personal Vault"
+            onClick={() => onAddVaultFunds(currencyMeta.quickDeposit)}
+            aria-label={`Add ${formatCurrency(currencyMeta.quickDeposit, currencyMeta.code)} to Vault`}
+            title={`Add ${formatCurrency(currencyMeta.quickDeposit, currencyMeta.code)} to Personal Vault`}
             className="w-10 h-10 sm:w-auto sm:h-auto sm:px-gutter-md sm:py-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary inline-flex items-center justify-center gap-1.5 font-label text-label-sm hover:opacity-95 transition-opacity whitespace-nowrap cursor-pointer"
           >
             <SketchIcon name="add_card" className="text-[18px]" />
-            <span className="hidden sm:inline">+ Add ₹500 to Vault</span>
+            <span className="hidden sm:inline">
+              + Add {formatCurrency(currencyMeta.quickDeposit, currencyMeta.code)} to Vault
+            </span>
           </button>
         </div>
       </section>
@@ -1198,7 +1205,7 @@ export const AuditView: React.FC<AuditViewProps> = ({
               >
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-terracotta/15 text-terracotta">
+                    <span className="font-mono text-[11px] px-2.5 py-1 rounded-full bg-terracotta/15 text-terracotta">
                       {run.matchMode === 'online' ? `Online • ${run.difficulty}` : 'Personal Match'}
                     </span>
                     <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
@@ -1254,7 +1261,7 @@ export const AuditView: React.FC<AuditViewProps> = ({
                   )}
                 </div>
 
-                <div className="pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between gap-2">
+                <div className="pt-3 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between gap-2">
                   <span className="font-mono text-[11px] text-burnished-amber">
                     {run.retryReminderActive ? 'Retry Reminder Active' : 'Logged'}
                   </span>
@@ -1263,7 +1270,7 @@ export const AuditView: React.FC<AuditViewProps> = ({
                       type="button"
                       onClick={() => onDeleteForfeitRun(run.id)}
                       aria-label={`Delete forfeit entry ${run.title}`}
-                      className="px-3 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-terracotta font-label text-label-sm inline-flex items-center gap-1 cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-terracotta font-label text-label-sm inline-flex items-center gap-1 cursor-pointer"
                     >
                       <SketchIcon name="delete" className="text-[14px]" />
                       <span>Delete</span>
@@ -1271,7 +1278,7 @@ export const AuditView: React.FC<AuditViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onRetryRun(run)}
-                      className="px-3 py-1 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm inline-flex items-center gap-1 cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm inline-flex items-center gap-1 cursor-pointer"
                     >
                       <SketchIcon name="restart_alt" className="text-[14px]" />
                       <span>Retry</span>
@@ -1308,8 +1315,8 @@ export const AuditView: React.FC<AuditViewProps> = ({
                 className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-2"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-burnished-amber/15 text-burnished-amber font-semibold">
-                    {run.verdict || 'Solid'}
+                  <span className="font-mono text-[11px] px-3 py-1 rounded-full bg-burnished-amber/15 text-burnished-amber font-semibold">
+                    {run.verdict || 'Good'}
                   </span>
                   <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                     Final {formatDurationShort(run.elapsedSeconds)} /{' '}
@@ -1324,6 +1331,25 @@ export const AuditView: React.FC<AuditViewProps> = ({
                   <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     {run.verdictBreakdown}
                   </p>
+                )}
+                {(run.verificationNotes || run.verificationRepoUrl) && (
+                  <div className="rounded-md border border-light-outline-variant/70 dark:border-dark-outline-variant/70 bg-light-surface-container-lowest dark:bg-dark-surface-container-high px-3.5 py-2.5 flex flex-col gap-1.5">
+                    {run.verificationNotes && (
+                      <p className="font-body text-[12px] text-light-on-surface dark:text-dark-on-surface">
+                        {run.verificationNotes}
+                      </p>
+                    )}
+                    {run.verificationRepoUrl && isSafeMediaUrl(run.verificationRepoUrl) && (
+                      <a
+                        href={run.verificationRepoUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-mono text-[11px] text-burnished-amber hover:underline truncate"
+                      >
+                        {run.verificationRepoUrl}
+                      </a>
+                    )}
+                  </div>
                 )}
                 {run.proofMediaUrl && isSafeMediaUrl(run.proofMediaUrl) && (
                   <div className="mt-1">
@@ -1375,7 +1401,7 @@ export const AuditView: React.FC<AuditViewProps> = ({
               Clean Vault &amp; Ledger
             </p>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-md">
-              Your starting personal vault balance is ₹0. Checkpoint proofs, forfeits, and personal stake locks will be logged here as you compete.
+              Your starting personal vault balance is {formatCurrency(0, currencyMeta.code)}. Checkpoint proofs, forfeits, and personal stake locks will be logged here as you compete.
             </p>
           </div>
         ) : (
@@ -1383,19 +1409,19 @@ export const AuditView: React.FC<AuditViewProps> = ({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container">
-                  <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">
+                  <th className="py-3 px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">
                     Timestamp
                   </th>
-                  <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">
+                  <th className="py-3 px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">
                     Event
                   </th>
-                  <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">
+                  <th className="py-3 px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase">
                     Summary
                   </th>
-                  <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase text-right">
+                  <th className="py-3 px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase text-right">
                     Personal Vault
                   </th>
-                  <th className="py-gutter-sm px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase text-right">
+                  <th className="py-3 px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase text-right">
                     ELO / Honor
                   </th>
                 </tr>
@@ -1461,12 +1487,10 @@ export const AuditView: React.FC<AuditViewProps> = ({
                       }`}
                     >
                       {entry.matchMode === 'online'
-                        ? 'Online (No ₹)'
-                        : entry.amountDelta > 0
-                          ? `+₹${entry.amountDelta}`
-                          : entry.amountDelta < 0
-                            ? `-₹${Math.abs(entry.amountDelta)}`
-                            : '₹0'}
+                        ? `Online (No ${currencyMeta.symbol})`
+                        : formatCurrency(entry.amountDelta, currencyMeta.code, {
+                            signed: entry.amountDelta !== 0,
+                          })}
                     </td>
                     <td className="py-gutter-md px-gutter-md font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums text-right whitespace-nowrap">
                       {entry.eloDelta >= 0 ? `+${entry.eloDelta}` : entry.eloDelta} ELO •{' '}
