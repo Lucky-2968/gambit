@@ -598,6 +598,10 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                 <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                   Final Time {formatDurationShort(lastVerdict.actualSeconds)} /{' '}
                   {formatDurationShort(lastVerdict.targetSeconds)} • {lastVerdict.difficulty}
+                  {typeof lastVerdict.evaluatedHardnessScore === 'number' &&
+                  lastVerdict.evaluatedHardnessScore > 0
+                    ? ` (${lastVerdict.evaluatedHardnessScore}/100)`
+                    : ''}
                 </span>
               </div>
               <div className="flex items-center gap-3">
@@ -1059,7 +1063,13 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
             <div className="w-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
               <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant inline-flex items-center gap-1.5">
                 <SketchIcon name="timer" className="text-[15px] text-burnished-amber" />
-                <span>Extend Target Time ({Math.round(challenge.targetSeconds / 60)}m)</span>
+                <span>
+                  Extend Target Time ({Math.round(challenge.targetSeconds / 60)}m
+                  {(challenge.extendedSeconds ?? 0) > 0
+                    ? ` • +${Math.round((challenge.extendedSeconds ?? 0) / 60)}m added`
+                    : ''}
+                  )
+                </span>
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 {[5, 10, 15].map((mins) => (

@@ -322,7 +322,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 />
                 <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
                   {hasActiveRun
-                    ? `Active ${challenge.matchMode === 'online' ? 'Online Ranked' : 'Personal'} Sprint • ${challenge.difficulty}`
+                    ? `Active ${challenge.matchMode === 'online' ? 'Online Ranked' : 'Personal'} Sprint • ${challenge.difficulty}${
+                        challenge.evaluatedHardnessScore
+                          ? ` (${challenge.evaluatedHardnessScore}/100)`
+                          : ''
+                      }`
                     : 'Arena Ready • Select Mode & Challenge'}
                 </span>
               </div>
@@ -348,6 +352,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface truncate">
                       {challenge.title}
                     </h2>
+                    {challenge.taskDescription && (
+                      <p className="mt-0.5 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-1">
+                        {challenge.taskDescription}
+                      </p>
+                    )}
                     <p className="mt-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                       {challenge.category} • {challenge.checkpointsCount} checkpoints
                     </p>
