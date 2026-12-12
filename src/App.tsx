@@ -478,6 +478,9 @@ export default function App() {
         forfeitAdvice?: string;
         retryReminderActive?: boolean;
         baselineSeconds?: number;
+        extendedSeconds?: number;
+        evaluatedHardnessScore?: number;
+        taskDescription?: string;
         verificationNotes?: string;
         verificationRepoUrl?: string;
         verificationQuizScore?: number;
@@ -504,10 +507,14 @@ export default function App() {
         void insertRunInDb(user.id, {
           title: runSnapshot?.title ?? challenge.title,
           category: runSnapshot?.category ?? challenge.category,
+          taskDescription: runSnapshot?.taskDescription ?? challenge.taskDescription,
           difficulty: runSnapshot?.difficulty ?? challenge.difficulty,
+          evaluatedHardnessScore:
+            runSnapshot?.evaluatedHardnessScore ?? challenge.evaluatedHardnessScore,
           matchMode: mode,
           targetSeconds: runSnapshot?.targetSeconds ?? challenge.targetSeconds,
           elapsedSeconds: runSnapshot?.elapsedSeconds ?? challenge.elapsedSeconds,
+          extendedSeconds: runSnapshot?.extendedSeconds ?? challenge.extendedSeconds,
           stakeAmount: mode === 'online' ? 0 : (runSnapshot?.stakeAmount ?? challenge.stakeAmount),
           stakeLocked: mode === 'online' ? false : (runSnapshot?.stakeLocked ?? challenge.stakeLocked),
           checkpointsCount: runSnapshot?.checkpointsCount ?? challenge.checkpointsCount,
@@ -648,24 +655,36 @@ export default function App() {
       const extraSecs = Math.max(60, Math.round(extraMinutes) * 60);
       setChallenge((prev) => {
         const nextTarget = prev.targetSeconds + extraSecs;
+        const nextExtended = (prev.extendedSeconds ?? 0) + extraSecs;
         const newCalc = calculateDifficultyAndElo(
           prev.category,
-          Math.round(nextTarget / 60)
+          Math.round(nextTarget / 60),
+          {
+            taskDescription: prev.taskDescription,
+            baselineSeconds: prev.baselineSeconds,
+          }
         );
         if (user && user.mode !== 'guest' && activeRunIdRef.current) {
           void updateRunInDb(activeRunIdRef.current, user.id, {
             targetSeconds: nextTarget,
+            extendedSeconds: nextExtended,
+            difficulty: newCalc.difficulty,
+            evaluatedHardnessScore: newCalc.evaluatedHardnessScore,
           });
         }
         return {
           ...prev,
           targetSeconds: nextTarget,
-          difficulty: prev.matchMode === 'online' ? newCalc.difficulty : prev.difficulty,
+          extendedSeconds: nextExtended,
+          difficulty: newCalc.difficulty,
+          evaluatedHardnessScore: newCalc.evaluatedHardnessScore,
+          hardnessReason: newCalc.hardnessExplanation,
+          ratingTier: `${elo} · ${newCalc.difficulty}`,
         };
       });
       showNotice(`Extended target time by +${Math.max(1, Math.round(extraMinutes))}m.`);
     },
-    [showNotice, user]
+    [elo, showNotice, user]
   );
 
   // Unified Checkpoint & Sling Proof Handler (Mode-Scoped ELO + Multi-Source Media/File)
@@ -683,7 +702,11 @@ export default function App() {
       const isOnline = challenge.matchMode === 'online';
       const dynamic = calculateDifficultyAndElo(
         challenge.category,
-        Math.round(challenge.targetSeconds / 60)
+        Math.round(challenge.targetSeconds / 60),
+        {
+          taskDescription: challenge.taskDescription,
+          baselineSeconds: challenge.baselineSeconds,
+        }
       );
       const eloGain = isOnline ? dynamic.checkpointBonusElo : 0;
       const nextElo = elo + eloGain;
@@ -789,6 +812,7 @@ export default function App() {
     },
     [
       appendAudit,
+      challenge.baselineSeconds,
       challenge.category,
       challenge.checkpointsCount,
       challenge.elapsedSeconds,
@@ -800,6 +824,7 @@ export default function App() {
       challenge.proofMimeType,
       challenge.proofTimestampUtc,
       challenge.targetSeconds,
+      challenge.taskDescription,
       elo,
       honor,
       showNotice,
@@ -819,8 +844,14 @@ export default function App() {
       const isOnline = challenge.matchMode === 'online';
       const dynamic = calculateDifficultyAndElo(
         challenge.category,
-        Math.round(challenge.targetSeconds / 60)
+        Math.round(challenge.targetSeconds / 60),
+        {
+          taskDescription: challenge.taskDescription,
+          baselineSeconds: opts.baselineSeconds,
+        }
       );
+      const effectiveHardness =
+        challenge.evaluatedHardnessScore ?? dynamic.evaluatedHardnessScore;
 
       const finalMediaUrl = opts.verification?.proofMediaUrl ?? challenge.proofMediaUrl ?? '';
       const finalMediaType = opts.verification?.proofMediaType ?? challenge.proofMediaType ?? '';
@@ -832,7 +863,10 @@ export default function App() {
         actualSeconds,
         targetSeconds: challenge.targetSeconds,
         baselineSeconds: opts.baselineSeconds,
+        extendedSeconds: challenge.extendedSeconds,
         difficulty: challenge.difficulty,
+        evaluatedHardnessScore: effectiveHardness,
+        taskDescription: challenge.taskDescription,
         category: challenge.category,
         checkpointsCount: challenge.checkpointsCount,
         historicalRuns: runHistory,
@@ -860,10 +894,13 @@ export default function App() {
         id: activeRunIdRef.current || `run-${Date.now()}`,
         title: challenge.title,
         category: challenge.category,
+        taskDescription: challenge.taskDescription,
         difficulty: challenge.difficulty,
+        evaluatedHardnessScore: effectiveHardness,
         matchMode: challenge.matchMode,
         targetSeconds: challenge.targetSeconds,
         elapsedSeconds: actualSeconds,
+        extendedSeconds: challenge.extendedSeconds ?? 0,
         baselineSeconds: opts.baselineSeconds,
         checkpointsCount: challenge.checkpointsCount,
         status: 'completed',
@@ -902,6 +939,7 @@ export default function App() {
         stakeLocked: false,
         elapsedSeconds: actualSeconds,
         baselineSeconds: opts.baselineSeconds,
+        evaluatedHardnessScore: effectiveHardness,
         proofMediaUrl: finalMediaUrl || undefined,
         proofMediaType: (finalMediaType || undefined) as ProofMediaType | undefined,
         proofFileName: finalFileName || undefined,
@@ -919,6 +957,7 @@ export default function App() {
         targetSeconds: challenge.targetSeconds,
         baselineSeconds: opts.baselineSeconds,
         difficulty: challenge.difficulty,
+        evaluatedHardnessScore: effectiveHardness,
         matchMode: challenge.matchMode,
         eloDelta: eloGain,
       });
@@ -956,8 +995,12 @@ export default function App() {
             status: 'completed',
             eventType: 'Completed Run',
             summary,
+            taskDescription: challenge.taskDescription ?? '',
+            difficulty: challenge.difficulty,
+            evaluatedHardnessScore: effectiveHardness,
             elapsedSeconds: actualSeconds,
             targetSeconds: challenge.targetSeconds,
+            extendedSeconds: challenge.extendedSeconds ?? 0,
             baselineSeconds: opts.baselineSeconds,
             checkpointsCount: challenge.checkpointsCount,
             stakeLocked: false,
@@ -1002,6 +1045,9 @@ export default function App() {
         },
         {
           status: 'completed',
+          taskDescription: challenge.taskDescription,
+          evaluatedHardnessScore: effectiveHardness,
+          extendedSeconds: challenge.extendedSeconds ?? 0,
           elapsedSeconds: actualSeconds,
           stakeLocked: false,
           baselineSeconds: opts.baselineSeconds,
@@ -1089,8 +1135,14 @@ export default function App() {
       const isOnline = challenge.matchMode === 'online';
       const dynamic = calculateDifficultyAndElo(
         challenge.category,
-        Math.round(challenge.targetSeconds / 60)
+        Math.round(challenge.targetSeconds / 60),
+        {
+          taskDescription: challenge.taskDescription,
+          baselineSeconds: challenge.baselineSeconds,
+        }
       );
+      const effectiveHardness =
+        challenge.evaluatedHardnessScore ?? dynamic.evaluatedHardnessScore;
       const eloPenalty = isOnline ? dynamic.eloPenalty : 0;
       const lostStake = !isOnline && challenge.stakeLocked ? challenge.stakeAmount : 0;
 
@@ -1102,10 +1154,13 @@ export default function App() {
         id: activeRunIdRef.current || `forfeit-${Date.now()}`,
         title: challenge.title,
         category: challenge.category,
+        taskDescription: challenge.taskDescription,
         difficulty: challenge.difficulty,
+        evaluatedHardnessScore: effectiveHardness,
         matchMode: challenge.matchMode,
         targetSeconds: challenge.targetSeconds,
         elapsedSeconds: actualSeconds,
+        extendedSeconds: challenge.extendedSeconds ?? 0,
         checkpointsCount: challenge.checkpointsCount,
         status: 'forfeited',
         eloDelta: -eloPenalty,
@@ -1161,8 +1216,12 @@ export default function App() {
             status: 'forfeited',
             eventType: 'Forfeit',
             summary,
+            taskDescription: challenge.taskDescription ?? '',
+            difficulty: challenge.difficulty,
+            evaluatedHardnessScore: effectiveHardness,
             elapsedSeconds: actualSeconds,
             targetSeconds: challenge.targetSeconds,
+            extendedSeconds: challenge.extendedSeconds ?? 0,
             stakeLocked: false,
             eloDelta: -eloPenalty,
             honorDelta: -3,
@@ -1199,6 +1258,9 @@ export default function App() {
         },
         {
           status: 'forfeited',
+          taskDescription: challenge.taskDescription,
+          evaluatedHardnessScore: effectiveHardness,
+          extendedSeconds: challenge.extendedSeconds ?? 0,
           elapsedSeconds: actualSeconds,
           stakeLocked: false,
           forfeitReason: payload.reason,
@@ -1361,32 +1423,44 @@ export default function App() {
   const handleCreateChallenge = useCallback(
     (data: {
       title: string;
+      taskDescription?: string;
       category: string;
       durationMinutes: number;
       stakeAmount: number;
       difficulty: DifficultyTier;
+      evaluatedHardnessScore?: number;
       matchMode?: MatchMode;
       saveAsBlueprint?: boolean;
     }) => {
       const mode: MatchMode = data.matchMode === 'online' ? 'online' : 'personal';
       const safeStake = mode === 'personal' ? Math.max(0, data.stakeAmount) : 0;
-      const dynamic = calculateDifficultyAndElo(data.category, data.durationMinutes);
-      const effectiveDifficulty = dynamic.difficulty;
+      const cleanDescription = data.taskDescription?.trim() || undefined;
       const initialBaseline = computeTopicBaseline({
         category: data.category,
         localRuns: runHistory,
       });
+      const dynamic = calculateDifficultyAndElo(data.category, data.durationMinutes, {
+        taskDescription: cleanDescription,
+        baselineSeconds: initialBaseline.blendedBaselineSeconds,
+      });
+      const effectiveDifficulty = dynamic.difficulty;
+      const effectiveHardness =
+        data.evaluatedHardnessScore ?? dynamic.evaluatedHardnessScore;
 
       const nextChallenge: Challenge = {
         id: `chal-${Date.now()}`,
         title: data.title,
+        taskDescription: cleanDescription,
         category: data.category,
         ratingTier: `${elo} · ${effectiveDifficulty}`,
         difficulty: effectiveDifficulty,
+        evaluatedHardnessScore: effectiveHardness,
+        hardnessReason: dynamic.hardnessExplanation,
         levelBadge: user ? `Level ${user.level} · ${user.exp} EXP` : 'Level 1 · 0 EXP',
         matchMode: mode,
         targetSeconds: data.durationMinutes * 60,
         elapsedSeconds: 0,
+        extendedSeconds: 0,
         baselineSeconds: initialBaseline.blendedBaselineSeconds,
         ghostPacePercent: 75,
         stakeAmount: safeStake,
@@ -1410,7 +1484,9 @@ export default function App() {
           defaultStake: 0,
           trackType: 'Track 1 Checkpoint & Sling Proof',
           completionRate: '100%',
-          description: `Custom ${data.durationMinutes}-minute ${effectiveDifficulty} sprint in ${data.category}.`,
+          description:
+            cleanDescription ||
+            `Custom ${data.durationMinutes}-minute ${effectiveDifficulty} sprint in ${data.category}.`,
           isCustom: true,
         };
         if (user && user.mode !== 'guest') {
@@ -1430,7 +1506,7 @@ export default function App() {
       appendAudit(
         {
           type: 'Challenge Start',
-          summary: `Started ${mode === 'online' ? 'Online Ranked' : 'Personal'} sprint: ${data.title} (${data.durationMinutes}m${
+          summary: `Started ${mode === 'online' ? 'Online Ranked' : 'Personal'} sprint: ${data.title} (${data.durationMinutes}m · ${effectiveHardness}/100 ${effectiveDifficulty}${
             safeStake > 0 ? ` · ${formatCurrency(safeStake, currency)}` : ''
           })`,
           amountDelta: 0,
@@ -1458,13 +1534,18 @@ export default function App() {
         void updateRunInDb(run.id, user.id, { retryReminderActive: false });
       }
       const mins = Math.max(5, Math.round(run.targetSeconds / 60));
-      const dyn = calculateDifficultyAndElo(run.category, mins);
+      const dyn = calculateDifficultyAndElo(run.category, mins, {
+        taskDescription: run.taskDescription,
+        baselineSeconds: run.baselineSeconds,
+      });
       handleCreateChallenge({
         title: run.title,
+        taskDescription: run.taskDescription,
         category: run.category,
         durationMinutes: mins,
         stakeAmount: 0,
         difficulty: dyn.difficulty,
+        evaluatedHardnessScore: dyn.evaluatedHardnessScore,
         matchMode: run.matchMode,
       });
     },
@@ -1473,13 +1554,17 @@ export default function App() {
 
   const handleLaunchBlueprint = useCallback(
     (bp: BlueprintItem) => {
-      const dyn = calculateDifficultyAndElo(bp.category, bp.durationMinutes);
+      const dyn = calculateDifficultyAndElo(bp.category, bp.durationMinutes, {
+        taskDescription: bp.description,
+      });
       handleCreateChallenge({
         title: bp.title,
+        taskDescription: bp.description,
         category: bp.category,
         durationMinutes: bp.durationMinutes,
         stakeAmount: 0,
         difficulty: dyn.difficulty,
+        evaluatedHardnessScore: dyn.evaluatedHardnessScore,
         matchMode: 'online',
       });
     },
@@ -2125,10 +2210,13 @@ export default function App() {
       <ForfeitModal
         open={forfeitModalOpen}
         challengeTitle={challenge.title}
+        taskDescription={challenge.taskDescription}
         category={challenge.category}
         difficulty={challenge.difficulty}
+        evaluatedHardnessScore={challenge.evaluatedHardnessScore}
         elapsedSeconds={challenge.elapsedSeconds}
         targetSeconds={challenge.targetSeconds}
+        baselineSeconds={challenge.baselineSeconds}
         checkpointsCount={challenge.checkpointsCount}
         onClose={() => setForfeitModalOpen(false)}
         onConfirmForfeit={handleConfirmForfeit}

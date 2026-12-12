@@ -44,6 +44,7 @@ export interface VerdictResultSummary {
   targetSeconds: number;
   baselineSeconds?: number;
   difficulty: string;
+  evaluatedHardnessScore?: number;
   matchMode: MatchMode;
   eloDelta: number;
 }
@@ -66,10 +67,12 @@ interface ArenaViewProps {
   utcClock: string;
   onLaunchConfiguredRun: (data: {
     title: string;
+    taskDescription: string;
     category: string;
     durationMinutes: number;
     stakeAmount: number;
     difficulty: DifficultyTier;
+    evaluatedHardnessScore: number;
     matchMode: MatchMode;
   }) => void;
   onOpenNewChallenge: () => void;
@@ -147,6 +150,9 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
   // Idle Selection & Configuration state
   const [setupMode, setSetupMode] = useState<MatchMode>('personal');
   const [setupTitle, setSetupTitle] = useState('Focused Execution Block');
+  const [setupDescription, setSetupDescription] = useState(
+    'Complete the planned deliverable, run self-verification checks, and log checkpoint proof.'
+  );
   const [setupCategory, setSetupCategory] = useState('DEEP WORK');
   const [setupDuration, setSetupDuration] = useState(45);
   const [setupStake, setSetupStake] = useState(0);
@@ -170,11 +176,6 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
     };
   }, [trackedCategory]);
 
-  const setupCalc = useMemo(
-    () => calculateDifficultyAndElo(setupCategory, setupDuration),
-    [setupCategory, setupDuration]
-  );
-
   const setupBaselineStats = useMemo(
     () =>
       computeTopicBaseline({
@@ -191,13 +192,18 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
     ]
   );
 
-  const activeRunCalc = useMemo(
+  const setupCalc = useMemo(
     () =>
-      calculateDifficultyAndElo(
-        challenge.category,
-        Math.max(5, Math.round(challenge.targetSeconds / 60))
-      ),
-    [challenge.category, challenge.targetSeconds]
+      calculateDifficultyAndElo(setupCategory, setupDuration, {
+        taskDescription: setupDescription,
+        baselineSeconds: setupBaselineStats.blendedBaselineSeconds,
+      }),
+    [
+      setupBaselineStats.blendedBaselineSeconds,
+      setupCategory,
+      setupDescription,
+      setupDuration,
+    ]
   );
 
   const activeBaselineStats = useMemo(
@@ -213,6 +219,25 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
       communityBaseline.communityAvgSeconds,
       communityBaseline.communityCount,
       historicalRuns,
+    ]
+  );
+
+  const activeRunCalc = useMemo(
+    () =>
+      calculateDifficultyAndElo(
+        challenge.category,
+        Math.max(5, Math.round(challenge.targetSeconds / 60)),
+        {
+          taskDescription: challenge.taskDescription,
+          baselineSeconds: challenge.baselineSeconds ?? activeBaselineStats.blendedBaselineSeconds,
+        }
+      ),
+    [
+      activeBaselineStats.blendedBaselineSeconds,
+      challenge.baselineSeconds,
+      challenge.category,
+      challenge.targetSeconds,
+      challenge.taskDescription,
     ]
   );
 
@@ -250,6 +275,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
 
   const handleApplyBlueprint = (bp: BlueprintItem) => {
     setSetupTitle(bp.title);
+    setSetupDescription(bp.description || '');
     setSetupCategory(bp.category);
     setSetupDuration(bp.durationMinutes);
   };
@@ -259,10 +285,12 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
     if (!setupTitle.trim()) return;
     onLaunchConfiguredRun({
       title: setupTitle.trim(),
+      taskDescription: setupDescription.trim(),
       category: setupCategory.trim().toUpperCase() || 'DEEP WORK',
       durationMinutes: setupDuration,
       stakeAmount: setupMode === 'personal' ? setupStake : 0,
       difficulty: setupCalc.difficulty,
+      evaluatedHardnessScore: setupCalc.evaluatedHardnessScore,
       matchMode: setupMode,
     });
   };
@@ -640,7 +668,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
               </div>
             </div>
 
-            {/* Challenge Title & Topic */}
+            {/* Challenge Title, Task Description & Topic */}
             <div className="flex flex-col gap-3">
               <label className="flex flex-col gap-1">
                 <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
@@ -653,6 +681,19 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                   onChange={(e) => setSetupTitle(e.target.value)}
                   placeholder="What are you completing this block?"
                   className="h-11 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3.5 text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+                  Task Description
+                </span>
+                <textarea
+                  rows={2}
+                  value={setupDescription}
+                  onChange={(e) => setSetupDescription(e.target.value)}
+                  placeholder="Describe specifically what needs to be built, solved, studied, or delivered..."
+                  className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-2.5 text-body-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
                 />
               </label>
 
@@ -791,9 +832,12 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
               )}
 
               <div className="rounded-lg bg-burnished-amber/10 border border-burnished-amber/30 p-4 flex flex-col gap-1.5">
-                <div className="flex items-center justify-between font-mono text-mono-sm">
-                  <span className="text-burnished-amber font-semibold">
-                    Auto Difficulty: {setupCalc.difficulty}
+                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-mono-sm">
+                  <span className="inline-flex items-center gap-2 text-burnished-amber font-semibold">
+                    <span className="px-2.5 py-0.5 rounded-full border border-burnished-amber/40 bg-burnished-amber/15">
+                      Evaluated Hardness: {setupCalc.difficulty}
+                    </span>
+                    <span className="tabular-nums">{setupCalc.evaluatedHardnessScore}/100</span>
                   </span>
                   <span className="text-light-on-surface dark:text-dark-on-surface tabular-nums">
                     {setupMode === 'online'
@@ -801,12 +845,15 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                       : `Baseline ${formatDurationShort(setupBaselineStats.blendedBaselineSeconds)}`}
                   </span>
                 </div>
-                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <p className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                  {setupCalc.hardnessExplanation}
+                </p>
+                <p className="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
                   Baseline time: {formatDurationShort(setupBaselineStats.blendedBaselineSeconds)} •{' '}
                   {setupBaselineStats.sourceLabel}.{' '}
                   {setupMode === 'online'
-                    ? setupCalc.rationale
-                    : 'Completing noticeably faster than baseline prompts category verification.'}
+                    ? 'More allowed time lowers time pressure; finishing faster than baseline with proof boosts your verdict.'
+                    : 'More allowed time lowers time pressure; completing noticeably faster than baseline prompts proof verification.'}
                 </p>
               </div>
             </div>
@@ -838,7 +885,9 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
               </div>
               <div className="flex flex-col gap-2.5">
                 {blueprints.slice(0, 4).map((bp) => {
-                  const bpCalc = calculateDifficultyAndElo(bp.category, bp.durationMinutes);
+                  const bpCalc = calculateDifficultyAndElo(bp.category, bp.durationMinutes, {
+                    taskDescription: bp.description,
+                  });
                   return (
                     <button
                       key={bp.id}
@@ -851,7 +900,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                           {bp.title}
                         </span>
                         <span className="font-mono text-[11px] text-burnished-amber shrink-0">
-                          {bp.durationMinutes}m • {bpCalc.difficulty}
+                          {bp.durationMinutes}m • {bpCalc.difficulty} ({bpCalc.evaluatedHardnessScore})
                         </span>
                       </div>
                       <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
@@ -942,6 +991,9 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
                 ? `Online Ranked • ${challenge.difficulty}`
                 : `Personal Match • ${challenge.difficulty}`}
             </span>
+            <span className="inline-flex items-center px-3 py-1.5 rounded-full border border-burnished-amber/35 bg-burnished-amber/10 text-burnished-amber font-mono text-[11px] tabular-nums">
+              Hardness {challenge.evaluatedHardnessScore ?? activeRunCalc.evaluatedHardnessScore}/100
+            </span>
             <span className="inline-flex items-center px-3 py-1.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm md:text-label-md">
               {challenge.levelBadge}
             </span>
@@ -951,9 +1003,16 @@ export const ArenaView: React.FC<ArenaViewProps> = ({
           </div>
 
           <div className="flex items-center justify-between gap-gutter-sm">
-            <h1 className="font-display text-display-lg-mobile md:text-display-lg text-light-on-surface dark:text-dark-on-surface text-balance">
-              {challenge.title}
-            </h1>
+            <div className="min-w-0 flex flex-col gap-1">
+              <h1 className="font-display text-display-lg-mobile md:text-display-lg text-light-on-surface dark:text-dark-on-surface text-balance">
+                {challenge.title}
+              </h1>
+              {challenge.taskDescription && (
+                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-2xl">
+                  {challenge.taskDescription}
+                </p>
+              )}
+            </div>
             <button
               type="button"
               onClick={onOpenNewChallenge}

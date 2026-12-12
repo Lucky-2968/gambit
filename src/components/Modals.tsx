@@ -35,10 +35,12 @@ interface NewChallengeModalProps {
   onClose: () => void;
   onCreate: (data: {
     title: string;
+    taskDescription: string;
     category: string;
     durationMinutes: number;
     stakeAmount: number;
     difficulty: DifficultyTier;
+    evaluatedHardnessScore: number;
     matchMode: MatchMode;
     saveAsBlueprint?: boolean;
   }) => void;
@@ -56,6 +58,9 @@ export const NewChallengeModal: React.FC<NewChallengeModalProps> = ({
   const currencyMeta = useMemo(() => getCurrencyMeta(currency), [currency]);
   const [matchMode, setMatchMode] = useState<MatchMode>('personal');
   const [title, setTitle] = useState('Focused Systems Build');
+  const [taskDescription, setTaskDescription] = useState(
+    'Implement core module, verify edge cases with tests, and capture checkpoint proof.'
+  );
   const [category, setCategory] = useState('TECH & ENGINEERING');
   const [durationMinutes, setDurationMinutes] = useState(45);
   const [stakeAmount, setStakeAmount] = useState(() => currencyMeta.defaultStake);
@@ -83,11 +88,6 @@ export const NewChallengeModal: React.FC<NewChallengeModalProps> = ({
     };
   }, [category, open]);
 
-  const dynamicCalc = useMemo(
-    () => calculateDifficultyAndElo(category, durationMinutes),
-    [category, durationMinutes]
-  );
-
   const baselineStats = useMemo(
     () =>
       computeTopicBaseline({
@@ -102,6 +102,15 @@ export const NewChallengeModal: React.FC<NewChallengeModalProps> = ({
       communityBaseline.communityCount,
       historicalRuns,
     ]
+  );
+
+  const dynamicCalc = useMemo(
+    () =>
+      calculateDifficultyAndElo(category, durationMinutes, {
+        taskDescription,
+        baselineSeconds: baselineStats.blendedBaselineSeconds,
+      }),
+    [baselineStats.blendedBaselineSeconds, category, durationMinutes, taskDescription]
   );
 
   if (!open) return null;
@@ -119,10 +128,12 @@ export const NewChallengeModal: React.FC<NewChallengeModalProps> = ({
     if (!title.trim()) return;
     onCreate({
       title: title.trim(),
+      taskDescription: taskDescription.trim(),
       category: category.trim().toUpperCase() || 'DEEP WORK',
       durationMinutes,
       stakeAmount: matchMode === 'personal' ? Math.max(0, Math.round(stakeAmount)) : 0,
       difficulty: dynamicCalc.difficulty,
+      evaluatedHardnessScore: dynamicCalc.evaluatedHardnessScore,
       matchMode,
       saveAsBlueprint,
     });
@@ -203,6 +214,19 @@ export const NewChallengeModal: React.FC<NewChallengeModalProps> = ({
               onChange={(e) => setTitle(e.target.value)}
               required
               className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+              Task Description
+            </span>
+            <textarea
+              rows={2}
+              value={taskDescription}
+              onChange={(e) => setTaskDescription(e.target.value)}
+              placeholder="Describe specifically what needs to be built, solved, studied, or delivered..."
+              className="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm text-body-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-burnished-amber"
             />
           </label>
 
@@ -325,9 +349,12 @@ export const NewChallengeModal: React.FC<NewChallengeModalProps> = ({
             )}
 
             <div className="rounded-lg bg-burnished-amber/10 border border-burnished-amber/30 px-4 py-3 flex flex-col gap-1.5">
-              <div className="flex items-center justify-between font-mono text-mono-sm">
-                <span className="text-burnished-amber font-semibold">
-                  Auto Difficulty: {dynamicCalc.difficulty}
+              <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-mono-sm">
+                <span className="inline-flex items-center gap-2 text-burnished-amber font-semibold">
+                  <span className="px-2.5 py-0.5 rounded-full border border-burnished-amber/40 bg-burnished-amber/15">
+                    Evaluated Hardness: {dynamicCalc.difficulty}
+                  </span>
+                  <span className="tabular-nums">{dynamicCalc.evaluatedHardnessScore}/100</span>
                 </span>
                 <span className="text-light-on-surface dark:text-dark-on-surface tabular-nums">
                   {matchMode === 'online'
@@ -335,12 +362,15 @@ export const NewChallengeModal: React.FC<NewChallengeModalProps> = ({
                     : `Baseline ${formatDurationShort(baselineStats.blendedBaselineSeconds)}`}
                 </span>
               </div>
+              <p className="font-body text-[12px] text-light-on-surface dark:text-dark-on-surface">
+                {dynamicCalc.hardnessExplanation}
+              </p>
               <span className="font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Topic Baseline: {formatDurationShort(baselineStats.blendedBaselineSeconds)} •{' '}
                 {baselineStats.sourceLabel}
                 {matchMode === 'online'
                   ? ' • Monetary stakes disabled in Online Ranked mode.'
-                  : ' • Finishing much faster than baseline prompts speedrun proof verification.'}
+                  : ' • More allowed time lowers time pressure; finishing faster than baseline with proof boosts your verdict.'}
               </span>
             </div>
           </div>
@@ -1121,10 +1151,13 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
 interface ForfeitModalProps {
   open: boolean;
   challengeTitle: string;
+  taskDescription?: string;
   category: string;
   difficulty: string;
+  evaluatedHardnessScore?: number;
   elapsedSeconds: number;
   targetSeconds: number;
+  baselineSeconds?: number;
   checkpointsCount: number;
   onClose: () => void;
   onConfirmForfeit: (payload: {
@@ -1137,10 +1170,13 @@ interface ForfeitModalProps {
 export const ForfeitModal: React.FC<ForfeitModalProps> = ({
   open,
   challengeTitle,
+  taskDescription,
   category,
   difficulty,
+  evaluatedHardnessScore,
   elapsedSeconds,
   targetSeconds,
+  baselineSeconds,
   checkpointsCount,
   onClose,
   onConfirmForfeit,
@@ -1154,10 +1190,22 @@ export const ForfeitModal: React.FC<ForfeitModalProps> = ({
         actualSeconds: elapsedSeconds,
         targetSeconds,
         difficulty,
+        evaluatedHardnessScore,
+        taskDescription,
+        baselineSeconds,
         category,
         checkpointsCount,
       }),
-    [category, checkpointsCount, difficulty, elapsedSeconds, targetSeconds]
+    [
+      baselineSeconds,
+      category,
+      checkpointsCount,
+      difficulty,
+      elapsedSeconds,
+      evaluatedHardnessScore,
+      targetSeconds,
+      taskDescription,
+    ]
   );
 
   if (!open) return null;

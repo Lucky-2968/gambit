@@ -202,52 +202,243 @@ export function computeTopicBaseline(params: {
   };
 }
 
+export interface TaskDescriptionScopeAnalysis {
+  scopeScore: number;
+  expectedMinutesForScope: number;
+  signals: string[];
+  hasClearDeliverables: boolean;
+  isLowSpecificity: boolean;
+}
+
+const DELIVERABLE_VERBS_RE =
+  /\b(implement|build|create|design|write|solve|prove|derive|debug|fix|refactor|test|verify|benchmark|deploy|integrate|migrate|document|summarize|review|optimize|ship|audit|analyze)\b/gi;
+
+const SYSTEMS_CONCURRENCY_RE =
+  /\b(distributed|consensus|raft|paxos|lock[- ]?free|atomic|concurrency|thread|kernel|allocator|ring buffer|cache[- ]?line|low[- ]?latency|matching engine|scheduler|compiler|parser|bytecode|state machine|sharding|replication)\b/i;
+
+const ARCHITECTURE_BACKEND_RE =
+  /\b(architecture|schema|migration|postgres|supabase|rls|auth|oauth|api|webhook|pipeline|queue|streaming|realtime|websocket|indexer|encryption|security|protocol|microservice)\b/i;
+
+const ALGORITHMS_MATH_RE =
+  /\b(algorithm|dynamic programming|graph|proof|theorem|derive|derivation|integral|matrix|linear algebra|probability|optimization|complexity|differential|bayesian|combinatorics|calculus)\b/i;
+
+const DEBUGGING_VERIFICATION_RE =
+  /\b(debug|root[- ]?cause|race condition|memory leak|refactor|benchmark|profile|load test|unit test|integration test|e2e|typecheck|zero errors|regression|deterministic|replay)\b/i;
+
+const STUDY_SYNTHESIS_RE =
+  /\b(chapter|paper|lecture|problem set|flashcard|active recall|mock exam|past paper|essay|thesis|literature review|synthesis|case study|citations|workbook)\b/i;
+
+const CONCRETE_OUTPUT_RE =
+  /\b(repo|commit|pr|pull request|endpoint|module|component|test|tests|suite|notes|diagram|report|deck|script|query|table|function|class|page|checkpoint|deliverable|build)\b/i;
+
+export function evaluateTaskDescriptionScope(
+  taskDescription: string,
+  category: string,
+  baselineSeconds?: number
+): TaskDescriptionScopeAnalysis {
+  const normalizedCat = category.trim().toUpperCase() || 'DEEP WORK';
+  const topicWeight = resolveTopicWeight(normalizedCat);
+  const baseTopicMinutes = Math.max(
+    10,
+    Math.round((baselineSeconds ?? getCommonTopicBaselineSeconds(normalizedCat)) / 60)
+  );
+
+  const trimmed = (taskDescription || '').trim();
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  const signals: string[] = [];
+
+  // 1. Base topic weight contribution (12 to 32 pts)
+  let rawScope = Math.round((topicWeight - 1.0) * 44) + 12;
+  if (topicWeight >= 1.3) {
+    signals.push('high-rigor domain');
+  }
+
+  // 2. Depth & domain complexity keywords in description (up to ~28 pts)
+  let depthPoints = 0;
+  if (SYSTEMS_CONCURRENCY_RE.test(trimmed)) {
+    depthPoints += 10;
+    signals.push('systems/concurrency depth');
+  }
+  if (ARCHITECTURE_BACKEND_RE.test(trimmed)) {
+    depthPoints += 7;
+    signals.push('architecture/data modeling');
+  }
+  if (ALGORITHMS_MATH_RE.test(trimmed)) {
+    depthPoints += 8;
+    signals.push('quantitative/algorithmic rigor');
+  }
+  if (DEBUGGING_VERIFICATION_RE.test(trimmed)) {
+    depthPoints += 6;
+    signals.push('debugging & verification');
+  }
+  if (STUDY_SYNTHESIS_RE.test(trimmed)) {
+    depthPoints += 5;
+    signals.push('structured study synthesis');
+  }
+  rawScope += Math.min(26, depthPoints);
+
+  // 3. Multi-step deliverable verbs & clause breadth (up to 18 pts)
+  const verbMatches = new Set(
+    (trimmed.match(DELIVERABLE_VERBS_RE) ?? []).map((v) => v.toLowerCase())
+  );
+  if (verbMatches.size >= 3) {
+    rawScope += 12;
+    signals.push('multi-stage deliverables');
+  } else if (verbMatches.size === 2) {
+    rawScope += 8;
+    signals.push('paired deliverables');
+  } else if (verbMatches.size === 1) {
+    rawScope += 4;
+  }
+
+  const stepSeparators = (
+    trimmed.match(/(\band\b|\bthen\b|\bplus\b|,|;|\n|->|\b1\.|\b2\.|\b-\s)/gi) ?? []
+  ).length;
+  if (stepSeparators >= 2) {
+    rawScope += 6;
+    if (!signals.includes('multi-stage deliverables')) {
+      signals.push('multi-step sequence');
+    }
+  } else if (stepSeparators === 1) {
+    rawScope += 3;
+  }
+
+  // 4. Concrete output / measurable acceptance signals (up to 8 pts)
+  const hasNumbers = /\b\d+\b/.test(trimmed);
+  const hasConcreteArtifact = CONCRETE_OUTPUT_RE.test(trimmed);
+  if (hasNumbers && hasConcreteArtifact) {
+    rawScope += 8;
+    signals.push('quantified output targets');
+  } else if (hasNumbers || hasConcreteArtifact) {
+    rawScope += 4;
+    signals.push('concrete output artifact');
+  }
+
+  // 5. Text specificity
+  const isLowSpecificity = words.length < 4 || trimmed.length < 18;
+  if (!isLowSpecificity) {
+    if (words.length >= 22) rawScope += 11;
+    else if (words.length >= 10) rawScope += 7;
+    else rawScope += 4;
+  }
+
+  const scopeScore = Math.max(8, Math.min(82, rawScope));
+  const hasClearDeliverables =
+    !isLowSpecificity && (verbMatches.size >= 1 || hasConcreteArtifact || stepSeparators >= 1);
+
+  const expectedMinutesForScope = Math.max(
+    15,
+    Math.round(baseTopicMinutes * (0.85 + scopeScore / 220))
+  );
+
+  return {
+    scopeScore,
+    expectedMinutesForScope,
+    signals,
+    hasClearDeliverables,
+    isLowSpecificity,
+  };
+}
+
 export interface DynamicDifficultyResult {
   difficulty: DifficultyTier;
+  evaluatedHardnessScore: number;
+  scopeScore: number;
+  timePressureDelta: number;
+  expectedMinutesForScope: number;
   topicWeight: number;
   intensityScore: number;
   eloReward: number;
   eloPenalty: number;
   checkpointBonusElo: number;
+  hardnessExplanation: string;
   rationale: string;
+  isLowSpecificity: boolean;
+  hasClearDeliverables: boolean;
+}
+
+export interface CalculateDifficultyOptions {
+  taskDescription?: string;
+  baselineSeconds?: number;
 }
 
 export function calculateDifficultyAndElo(
   category: string,
-  durationMinutes?: number
+  durationMinutes?: number,
+  options?: CalculateDifficultyOptions
 ): DynamicDifficultyResult {
   const normalizedCat = category.trim().toUpperCase() || 'DEEP WORK';
   const topicWeight = resolveTopicWeight(normalizedCat);
-  const fallbackMins = Math.round(getCommonTopicBaselineSeconds(normalizedCat) / 60);
+  const fallbackMins = Math.round(
+    (options?.baselineSeconds ?? getCommonTopicBaselineSeconds(normalizedCat)) / 60
+  );
   const mins = Math.max(5, Math.min(360, Math.round(durationMinutes ?? fallbackMins)));
-  const intensityScore = Math.round(mins * topicWeight);
+
+  const scope = evaluateTaskDescriptionScope(
+    options?.taskDescription ?? '',
+    normalizedCat,
+    options?.baselineSeconds
+  );
+
+  // Increasing allowed time on a fixed task reduces time-pressure difficulty;
+  // tightening the window below expected scope duration raises difficulty.
+  const paceRatio = mins / Math.max(10, scope.expectedMinutesForScope);
+  const timePressureDelta =
+    paceRatio < 1
+      ? Math.min(28, Math.round((1 - paceRatio) * 42))
+      : -Math.min(26, Math.round((paceRatio - 1) * 24));
+
+  const evaluatedHardnessScore = Math.max(
+    8,
+    Math.min(100, Math.round(scope.scopeScore + timePressureDelta))
+  );
 
   let difficulty: DifficultyTier = 'Standard';
-  if (intensityScore >= 115 || (topicWeight >= 1.4 && mins >= 60)) {
+  if (evaluatedHardnessScore >= 78) {
     difficulty = 'Mythic';
-  } else if (intensityScore >= 75 || (topicWeight >= 1.3 && mins >= 50)) {
+  } else if (evaluatedHardnessScore >= 58) {
     difficulty = 'Extreme';
-  } else if (intensityScore >= 45 || topicWeight >= 1.2) {
+  } else if (evaluatedHardnessScore >= 36) {
     difficulty = 'Hard';
   }
 
-  const eloReward = Math.max(12, Math.round(10 + intensityScore * 0.25));
-  const eloPenalty = Math.max(8, Math.round(6 + intensityScore * 0.16));
+  const eloReward = Math.max(12, Math.round(10 + evaluatedHardnessScore * 0.34));
+  const eloPenalty = Math.max(8, Math.round(6 + evaluatedHardnessScore * 0.22));
   const checkpointBonusElo =
     difficulty === 'Mythic' ? 8 : difficulty === 'Extreme' ? 6 : difficulty === 'Hard' ? 5 : 4;
 
-  const rationale = `${mins}m in ${normalizedCat} (×${topicWeight.toFixed(
-    2
-  )} topic weight) → ${difficulty} tier (+${eloReward} / -${eloPenalty} ELO)`;
+  const signalSummary =
+    scope.signals.length > 0
+      ? scope.signals.slice(0, 3).join(', ')
+      : scope.isLowSpecificity
+        ? 'brief description — add concrete deliverables to sharpen scope'
+        : `${normalizedCat.toLowerCase()} baseline scope`;
+
+  const pressureSummary =
+    timePressureDelta >= 5
+      ? `tight ${mins}m window vs ~${scope.expectedMinutesForScope}m expected (+${timePressureDelta} pressure)`
+      : timePressureDelta <= -5
+        ? `${mins}m buffer eases pacing (${timePressureDelta} time pressure)`
+        : `balanced ${mins}m pacing near ~${scope.expectedMinutesForScope}m scope`;
+
+  const hardnessExplanation = `${signalSummary}; ${pressureSummary}.`;
+  const rationale = `Hardness ${evaluatedHardnessScore}/100 (${difficulty}) • ${hardnessExplanation} (+${eloReward} / -${eloPenalty} ELO)`;
 
   return {
     difficulty,
+    evaluatedHardnessScore,
+    scopeScore: scope.scopeScore,
+    timePressureDelta,
+    expectedMinutesForScope: scope.expectedMinutesForScope,
     topicWeight,
-    intensityScore,
+    intensityScore: evaluatedHardnessScore,
     eloReward,
     eloPenalty,
     checkpointBonusElo,
+    hardnessExplanation,
     rationale,
+    isLowSpecificity: scope.isLowSpecificity,
+    hasClearDeliverables: scope.hasClearDeliverables,
   };
 }
 
@@ -445,7 +636,10 @@ export function evaluateCompletionVerdict(params: {
   actualSeconds: number;
   targetSeconds: number;
   baselineSeconds: number;
+  extendedSeconds?: number;
   difficulty: string;
+  evaluatedHardnessScore?: number;
+  taskDescription?: string;
   category: string;
   checkpointsCount: number;
   historicalRuns: RunRecord[];
@@ -459,6 +653,7 @@ export function evaluateCompletionVerdict(params: {
   const actual = Math.max(1, Math.round(params.actualSeconds));
   const target = Math.max(60, Math.round(params.targetSeconds));
   const baseline = Math.max(300, Math.round(params.baselineSeconds));
+  const extended = Math.max(0, Math.round(params.extendedSeconds ?? 0));
   const normalizedCat = params.category.trim().toUpperCase() || 'DEEP WORK';
 
   const baselineRatio = actual / baseline;
@@ -483,42 +678,74 @@ export function evaluateCompletionVerdict(params: {
         : null;
   const historicalCount = Math.max(params.communityCount ?? 0, similarCompleted.length);
 
-  let score = 50;
+  const hasValidProof = Boolean(
+    params.verificationPassed || params.checkpointsCount > 0 || params.hasProofAttachment
+  );
+
+  let score = 52;
   let speedSummary = '';
 
   if (fastRun) {
     if (params.verificationPassed) {
-      // Genuine verified speedrun faster than baseline!
-      const speedAdvantage = Math.max(0, 1 - baselineRatio);
+      // Verified speedrun faster than baseline/target boosts rating strongly
+      const speedAdvantage = Math.max(0, 1 - Math.min(baselineRatio, targetRatio));
       score = 78 + Math.min(18, Math.round(speedAdvantage * 32));
       speedSummary = `Verified speedrun (${formatDurationShort(
         actual
       )} vs ${formatDurationShort(baseline)} baseline).`;
     } else if (params.verificationProvided) {
-      // Submitted verification, but partial score / lower confidence
-      score = 44;
+      score = 46;
       speedSummary = `Fast finish (${formatDurationShort(
         actual
       )} vs ${formatDurationShort(baseline)} baseline) with partial verification.`;
     } else {
-      // Unverified fast completion — strictly penalized
       score = baselineRatio < 0.35 ? 16 : 30;
-      speedSummary = `Ended very early (${formatDurationShort(
+      speedSummary = `Ended early (${formatDurationShort(
         actual
       )} vs ${formatDurationShort(baseline)} baseline) without passing speedrun verification.`;
     }
-  } else {
-    // Normal / sustained pace relative to baseline & target
-    if (targetRatio >= 0.92 && baselineRatio >= 0.85) {
-      score = 72;
-    } else if (targetRatio >= 0.78 || baselineRatio >= 0.75) {
-      score = 64;
+  } else if (actual <= baseline * 0.9 && actual <= target * 0.95) {
+    // Beat both baseline & target cleanly without triggering fast-finish modal
+    if (hasValidProof) {
+      score = actual <= baseline * 0.8 ? 80 : 75;
+      speedSummary = `Ahead of baseline & target (${formatDurationShort(
+        actual
+      )} vs ${formatDurationShort(baseline)} baseline) with proof.`;
     } else {
-      score = 52;
+      score = 56;
+      speedSummary = `Finished under baseline (${formatDurationShort(
+        actual
+      )} vs ${formatDurationShort(baseline)}) without proof checkpoints.`;
     }
-    speedSummary = `Completed at ${formatDurationShort(actual)} (${Math.round(
+  } else if (actual <= baseline * 1.05 && actual <= target) {
+    score = hasValidProof ? 68 : 58;
+    speedSummary = `On-pace finish at ${formatDurationShort(actual)} (${Math.round(
       targetRatio * 100
-    )}% of ${formatDurationShort(target)} target, baseline ${formatDurationShort(baseline)}).`;
+    )}% of target, baseline ${formatDurationShort(baseline)}).`;
+  } else if (actual <= baseline * 1.2) {
+    score = 55;
+    speedSummary = `Slightly slower than baseline (${formatDurationShort(
+      actual
+    )} vs ${formatDurationShort(baseline)} baseline).`;
+  } else if (actual <= baseline * 1.45) {
+    score = 43;
+    speedSummary = `Ran over baseline (${formatDurationShort(
+      actual
+    )} vs ${formatDurationShort(baseline)} baseline), lowering time efficiency.`;
+  } else {
+    score = 32;
+    speedSummary = `Took much longer than expected (${formatDurationShort(
+      actual
+    )} vs ${formatDurationShort(baseline)} baseline), lowering time efficiency.`;
+  }
+
+  // Penalize needing extra timer extensions
+  let extensionClause = '';
+  if (extended > 0) {
+    const extMins = Math.max(1, Math.round(extended / 60));
+    const extPenalty = Math.min(18, 4 + Math.round(extMins * 0.6));
+    score -= extPenalty;
+    extensionClause = `Extended timer by +${extMins}m (-${extPenalty} efficiency).`;
   }
 
   // Checkpoints & proof attachment quality
@@ -534,18 +761,38 @@ export function evaluateCompletionVerdict(params: {
     score += 6;
   }
 
-  // Difficulty weight bonus (earned when completed meaningfully or verified)
-  const diffBonus =
+  // Factor dynamic task description hardness into the verdict
+  const fallbackHardness =
     params.difficulty === 'Mythic'
-      ? 10
+      ? 84
       : params.difficulty === 'Extreme'
-        ? 7
+        ? 66
         : params.difficulty === 'Hard'
+          ? 46
+          : 24;
+  const effectiveHardness =
+    typeof params.evaluatedHardnessScore === 'number' && params.evaluatedHardnessScore > 0
+      ? params.evaluatedHardnessScore
+      : params.taskDescription
+        ? calculateDifficultyAndElo(normalizedCat, Math.round(target / 60), {
+            taskDescription: params.taskDescription,
+            baselineSeconds: baseline,
+          }).evaluatedHardnessScore
+        : fallbackHardness;
+
+  const rawHardnessBonus =
+    effectiveHardness >= 78
+      ? 10
+      : effectiveHardness >= 58
+        ? 7
+        : effectiveHardness >= 36
           ? 4
           : 2;
 
   if (!fastRun || params.verificationPassed) {
-    score += diffBonus;
+    const scaledBonus =
+      baselineRatio > 1.25 ? Math.floor(rawHardnessBonus / 2) : rawHardnessBonus;
+    score += scaledBonus;
   }
 
   if (typeof params.quizScorePercent === 'number') {
@@ -595,6 +842,8 @@ export function evaluateCompletionVerdict(params: {
         : 'Skipped proof verification — verdict capped.'
     : `${params.checkpointsCount} checkpoint${params.checkpointsCount === 1 ? '' : 's'} logged.`;
 
+  const hardnessClause = `Task hardness: ${effectiveHardness}/100 (${params.difficulty}).`;
+
   const historyClause =
     historicalAvgSeconds !== null
       ? `Topic avg: ${formatDurationShort(historicalAvgSeconds)} across ${historicalCount} run${
@@ -602,7 +851,15 @@ export function evaluateCompletionVerdict(params: {
         }.`
       : `Establishing baseline for ${normalizedCat}.`;
 
-  const breakdown = `${verdict} (${clampedScore}/100): ${speedSummary} ${verificationClause} ${historyClause}`;
+  const breakdown = [
+    `${verdict} (${clampedScore}/100): ${speedSummary}`,
+    extensionClause,
+    verificationClause,
+    hardnessClause,
+    historyClause,
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return {
     verdict,
@@ -627,6 +884,9 @@ export function generateForfeitGuidance(params: {
   difficulty: string;
   category: string;
   checkpointsCount: number;
+  taskDescription?: string;
+  evaluatedHardnessScore?: number;
+  baselineSeconds?: number;
 }): ForfeitGuidance {
   const actual = Math.max(0, Math.round(params.actualSeconds));
   const target = Math.max(60, Math.round(params.targetSeconds));
@@ -634,31 +894,70 @@ export function generateForfeitGuidance(params: {
   const minsDone = Math.round(actual / 60);
   const minsTarget = Math.round(target / 60);
 
+  const scope = evaluateTaskDescriptionScope(
+    params.taskDescription ?? '',
+    params.category,
+    params.baselineSeconds
+  );
+  const hardness =
+    typeof params.evaluatedHardnessScore === 'number' && params.evaluatedHardnessScore > 0
+      ? params.evaluatedHardnessScore
+      : params.difficulty === 'Mythic'
+        ? 84
+        : params.difficulty === 'Extreme'
+          ? 66
+          : params.difficulty === 'Hard'
+            ? 46
+            : 24;
+  const baselineMins = Math.round(
+    (params.baselineSeconds ?? getCommonTopicBaselineSeconds(params.category)) / 60
+  );
+
+  const highScopeShortWindow =
+    (hardness >= 58 && minsTarget < scope.expectedMinutesForScope * 0.9) ||
+    (scope.scopeScore >= 46 && minsTarget <= 35);
+
   let advice = '';
-  if (ratio < 0.25) {
+  if (highScopeShortWindow) {
+    advice = `Your task description rated ${hardness}/100 hardness (~${scope.expectedMinutesForScope}m expected scope) inside a tight ${minsTarget}m window, and the run stopped at ${formatDurationShort(
+      actual
+    )}. Next attempt, split the deliverables in half or widen the timer toward ${Math.max(
+      minsTarget + 15,
+      baselineMins
+    )}m with a mid-run checkpoint.`;
+  } else if (scope.isLowSpecificity || !scope.hasClearDeliverables) {
+    advice = `The run stopped at ${formatDurationShort(
+      actual
+    )} / ${minsTarget}m with a brief or open-ended task description${
+      params.checkpointsCount === 0 ? ' and 0 checkpoint proofs' : ''
+    }. Next time, write 2–3 concrete deliverables in the description so progress stays measurable, and lock a Checkpoint & Sling Proof early.`;
+  } else if (ratio < 0.25) {
     advice = `Opening friction caught you early (${formatDurationShort(
       actual
-    )} / ${minsTarget}m). Break ${params.category} into a smaller ${Math.max(
+    )} / ${minsTarget}m) on a ${hardness}/100 hardness task. Break ${params.category} into a smaller ${Math.max(
       15,
       Math.min(25, Math.round(minsTarget * 0.5))
-    )}m starter block and capture a quick setup proof in the first 5 minutes.`;
+    )}m starter milestone and capture a setup proof in the first 5 minutes.`;
   } else if (ratio < 0.65) {
     advice =
       params.checkpointsCount === 0
-        ? `Momentum dropped mid-sprint around ${minsDone}m with 0 checkpoint proofs anchoring the session. Schedule one Checkpoint & Sling Proof halfway through your next run.`
-        : `Mid-run fatigue hit at ${minsDone}m of ${minsTarget}m under ${params.difficulty} load. Consider trimming scope by 10–15m or locking a mid-block milestone first.`;
+        ? `Momentum dropped mid-sprint around ${minsDone}m (${hardness}/100 hardness) with 0 checkpoint proofs anchoring the session. Schedule one Checkpoint & Sling Proof halfway through your next run.`
+        : `Mid-run fatigue hit at ${minsDone}m of ${minsTarget}m under ${params.difficulty} (${hardness}/100) load. Trim one deliverable from the task description or split the remaining steps into a second block.`;
   } else {
     advice = `You pushed ${Math.round(
       ratio * 100
     )}% of the way (${formatDurationShort(
       actual
-    )}), right near the finish line. Next retry, use Extend Time selectively or lower the target by 5–10m so the closing stretch stays sustainable.`;
+    )}) on a ${hardness}/100 hardness sprint, right near the finish line. Next retry, trim one edge deliverable or give yourself a +${Math.max(
+      10,
+      Math.round(minsTarget * 0.2)
+    )}m pacing buffer from the start.`;
   }
 
   const encouragement =
     minsDone >= 10
-      ? `You still put ${minsDone} real minutes on the clock — reset, adjust the target, and come back sharper.`
-      : 'Every clean restart beats forcing a broken session. Take a breath, log what got in the way, and retry when ready.';
+      ? `You still put ${minsDone} real minutes on the clock — reset, refine the task scope, and come back sharper.`
+      : 'Every clean restart beats forcing a broken session. Take a breath, tighten the task description, and retry when ready.';
 
   return { advice, encouragement };
 }

@@ -96,7 +96,9 @@ export const BlueprintsView: React.FC<BlueprintsViewProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
         {filtered.map((bp) => {
           const isActive = bp.title === activeTitle;
-          const dyn = calculateDifficultyAndElo(bp.category, bp.durationMinutes);
+          const dyn = calculateDifficultyAndElo(bp.category, bp.durationMinutes, {
+            taskDescription: bp.description,
+          });
           return (
             <article
               key={bp.id}
@@ -105,7 +107,7 @@ export const BlueprintsView: React.FC<BlueprintsViewProps> = ({
               <div className="flex flex-col gap-gutter-sm">
                 <div className="flex items-center justify-between gap-gutter-sm">
                   <span className="font-mono text-mono-sm text-burnished-amber tabular-nums">
-                    {bp.eloRequirement} ELO Floor • {dyn.difficulty}
+                    {bp.eloRequirement} ELO Floor • {dyn.difficulty} ({dyn.evaluatedHardnessScore}/100)
                   </span>
                   <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                     {bp.durationMinutes}m • +{dyn.eloReward} ELO (Online)
@@ -223,8 +225,11 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const dynamicRoomCalc = useMemo(
-    () => calculateDifficultyAndElo(roomCategory, roomDuration),
-    [roomCategory, roomDuration]
+    () =>
+      calculateDifficultyAndElo(roomCategory, roomDuration, {
+        taskDescription: roomDesc,
+      }),
+    [roomCategory, roomDesc, roomDuration]
   );
 
   const activeRoom = myRooms.find((r) => r.id === activeRoomId) ?? null;
@@ -523,12 +528,17 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
               </label>
             </div>
 
-            <div className="rounded-lg bg-burnished-amber/10 border border-burnished-amber/30 px-4 py-3 flex flex-wrap items-center justify-between gap-2 font-mono text-mono-sm">
-              <span className="text-burnished-amber font-semibold">
-                Calculated Tier: {dynamicRoomCalc.difficulty}
-              </span>
-              <span className="text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                +{dynamicRoomCalc.eloReward} / -{dynamicRoomCalc.eloPenalty} ELO • Ranked Only
+            <div className="rounded-lg bg-burnished-amber/10 border border-burnished-amber/30 px-4 py-3 flex flex-col gap-1 font-mono text-mono-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-burnished-amber font-semibold">
+                  Evaluated Hardness: {dynamicRoomCalc.difficulty} ({dynamicRoomCalc.evaluatedHardnessScore}/100)
+                </span>
+                <span className="text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                  +{dynamicRoomCalc.eloReward} / -{dynamicRoomCalc.eloPenalty} ELO • Ranked Only
+                </span>
+              </div>
+              <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                {dynamicRoomCalc.hardnessExplanation}
               </span>
             </div>
 
@@ -1327,6 +1337,11 @@ export const AuditView: React.FC<AuditViewProps> = ({
                 <h3 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
                   {run.title}
                 </h3>
+                {run.taskDescription && (
+                  <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-2">
+                    {run.taskDescription}
+                  </p>
+                )}
                 {run.verdictBreakdown && (
                   <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     {run.verdictBreakdown}

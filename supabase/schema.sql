@@ -114,10 +114,13 @@ create table if not exists public.runs (
   blueprint_id uuid references public.blueprints (id) on delete set null,
   room_id uuid references public.rooms (id) on delete set null,
   title text not null,
+  task_description text not null default '',
   category text not null default 'DEEP WORK',
   difficulty text not null default 'Standard',
+  evaluated_hardness_score integer not null default 0,
   match_mode text not null default 'personal' check (match_mode in ('personal', 'online')),
   target_seconds integer not null default 1500 check (target_seconds > 0),
+  extended_seconds integer not null default 0 check (extended_seconds >= 0),
   elapsed_seconds integer not null default 0 check (elapsed_seconds >= 0),
   stake_amount integer not null default 0 check (stake_amount >= 0),
   stake_locked boolean not null default false,
@@ -149,6 +152,9 @@ create table if not exists public.runs (
   updated_at timestamptz not null default now()
 );
 
+alter table public.runs add column if not exists task_description text not null default '';
+alter table public.runs add column if not exists evaluated_hardness_score integer not null default 0;
+alter table public.runs add column if not exists extended_seconds integer not null default 0;
 alter table public.runs add column if not exists match_mode text not null default 'personal';
 alter table public.runs add column if not exists proof_media_url text not null default '';
 alter table public.runs add column if not exists proof_media_type text not null default '';

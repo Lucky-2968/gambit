@@ -336,12 +336,15 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
     ? {
         id: latestActiveRun.id,
         title: latestActiveRun.title,
+        taskDescription: latestActiveRun.task_description || '',
         category: latestActiveRun.category || 'DEEP WORK',
         ratingTier: `${resolvedElo} · ${latestActiveRun.difficulty || 'Standard'}`,
         difficulty: latestActiveRun.difficulty || 'Standard',
+        evaluatedHardnessScore: Number(latestActiveRun.evaluated_hardness_score ?? 0) || undefined,
         levelBadge: `Level ${account.level} · ${account.exp} EXP`,
         matchMode: latestActiveRun.match_mode === 'online' ? 'online' : 'personal',
         targetSeconds: Number(latestActiveRun.target_seconds ?? 1500),
+        extendedSeconds: Number(latestActiveRun.extended_seconds ?? 0),
         elapsedSeconds: Number(latestActiveRun.elapsed_seconds ?? 0),
         ghostPacePercent: 75,
         stakeAmount:
@@ -378,10 +381,13 @@ export async function ensureAndLoadUserBundle(authUser: User): Promise<HydratedU
     .map((r) => ({
       id: r.id,
       title: r.title,
+      taskDescription: r.task_description || '',
       category: r.category || 'DEEP WORK',
       difficulty: r.difficulty || 'Standard',
+      evaluatedHardnessScore: Number(r.evaluated_hardness_score ?? 0) || undefined,
       matchMode: r.match_mode === 'online' ? 'online' : 'personal',
       targetSeconds: Number(r.target_seconds ?? 1500),
+      extendedSeconds: Number(r.extended_seconds ?? 0),
       elapsedSeconds: Number(r.elapsed_seconds ?? 0),
       baselineSeconds: Number(r.baseline_seconds ?? 0),
       checkpointsCount: Number(r.checkpoints_count ?? 0),
@@ -552,10 +558,13 @@ export async function insertRunInDb(
   userId: string,
   params: {
     title: string;
+    taskDescription?: string;
     category: string;
     difficulty: string;
+    evaluatedHardnessScore?: number;
     matchMode?: MatchMode;
     targetSeconds: number;
+    extendedSeconds?: number;
     elapsedSeconds: number;
     baselineSeconds?: number;
     stakeAmount: number;
@@ -598,10 +607,13 @@ export async function insertRunInDb(
       blueprint_id: isUuid(params.blueprintId) ? params.blueprintId : null,
       room_id: isUuid(params.roomId) ? params.roomId : null,
       title: params.title,
+      task_description: params.taskDescription ?? '',
       category: params.category,
       difficulty: params.difficulty,
+      evaluated_hardness_score: Math.max(0, Math.round(params.evaluatedHardnessScore ?? 0)),
       match_mode: params.matchMode === 'online' ? 'online' : 'personal',
       target_seconds: Math.max(1, params.targetSeconds),
+      extended_seconds: Math.max(0, Math.round(params.extendedSeconds ?? 0)),
       elapsed_seconds: Math.max(0, params.elapsedSeconds),
       baseline_seconds: Math.max(0, Math.round(params.baselineSeconds ?? 0)),
       stake_amount: params.matchMode === 'online' ? 0 : Math.max(0, params.stakeAmount),
@@ -644,7 +656,11 @@ export async function updateRunInDb(
   runId: string | null,
   userId: string,
   patch: {
+    taskDescription?: string;
+    difficulty?: string;
+    evaluatedHardnessScore?: number;
     targetSeconds?: number;
+    extendedSeconds?: number;
     elapsedSeconds?: number;
     baselineSeconds?: number;
     stakeAmount?: number;
@@ -677,7 +693,15 @@ export async function updateRunInDb(
   const updatePayload: Record<string, unknown> = {
     updated_at: new Date().toISOString(),
   };
+  if (patch.taskDescription !== undefined) updatePayload.task_description = patch.taskDescription;
+  if (patch.difficulty !== undefined) updatePayload.difficulty = patch.difficulty;
+  if (patch.evaluatedHardnessScore !== undefined) {
+    updatePayload.evaluated_hardness_score = Math.max(0, Math.round(patch.evaluatedHardnessScore));
+  }
   if (patch.targetSeconds !== undefined) updatePayload.target_seconds = Math.max(1, patch.targetSeconds);
+  if (patch.extendedSeconds !== undefined) {
+    updatePayload.extended_seconds = Math.max(0, Math.round(patch.extendedSeconds));
+  }
   if (patch.elapsedSeconds !== undefined) updatePayload.elapsed_seconds = Math.max(0, patch.elapsedSeconds);
   if (patch.baselineSeconds !== undefined) {
     updatePayload.baseline_seconds = Math.max(0, Math.round(patch.baselineSeconds));

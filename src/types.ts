@@ -94,12 +94,16 @@ export type ProofMediaType = 'image' | 'video' | 'file';
 export interface Challenge {
   id: string;
   title: string;
+  taskDescription?: string;
   category: string;
   ratingTier: string;
   difficulty: string;
+  evaluatedHardnessScore?: number;
+  hardnessReason?: string;
   levelBadge: string;
   matchMode: MatchMode;
   targetSeconds: number;
+  extendedSeconds?: number;
   elapsedSeconds: number;
   ghostPacePercent: number;
   stakeAmount: number;
@@ -120,10 +124,13 @@ export interface Challenge {
 export interface RunRecord {
   id: string;
   title: string;
+  taskDescription?: string;
   category: string;
   difficulty: string;
+  evaluatedHardnessScore?: number;
   matchMode: MatchMode;
   targetSeconds: number;
+  extendedSeconds?: number;
   elapsedSeconds: number;
   baselineSeconds?: number;
   checkpointsCount: number;
